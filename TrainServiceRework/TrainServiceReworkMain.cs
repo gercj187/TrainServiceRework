@@ -54,6 +54,7 @@ namespace TrainServiceRework
         public void Draw(UnityModManager.ModEntry modEntry)
         {
             EnsureStyles();
+            CaptureArea();
 
             // Clients in multiplayer: the host decides the service settings.
             if (!ImmersiveServiceMultiplayer.IsClientOnly)
@@ -119,6 +120,10 @@ namespace TrainServiceRework
             EnableLogs = GUILayout.Toggle(EnableLogs, " " + L(TrainServiceReworkTranslations.S("logs")), GUILayout.ExpandWidth(false));
             Tip(L(TrainServiceReworkTranslations.T("logs")));
             GUILayout.EndHorizontal();
+
+            // changes apply right away (local settings only; host settings are never touched)
+            if (GUI.changed && !ImmersiveServiceMultiplayer.IsClientOnly)
+                ImmersiveServiceSystem.RefreshLocalConfig();
 
             DrawTooltip();
         }
@@ -234,14 +239,25 @@ namespace TrainServiceRework
             return result;
         }
 
+        /// <summary>Label with its "?" directly behind it, in a group of fixed width (sliders line up).</summary>
+        private static void LabelWithTip(string label, string tip)
+        {
+            GUILayout.BeginHorizontal(GUILayout.Width(LabelWidth));
+            GUILayout.Label(label, GUILayout.ExpandWidth(false));
+            Tip(tip);
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+        }
+
+        private const float LabelWidth = 400f;
+
         private static int IntSlider(string label, int value, int min, int max, string tip)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label(label, GUILayout.Width(380f));
+            LabelWithTip(label, tip);
             float raw = GUILayout.HorizontalSlider(value, min, max, GUILayout.Width(220f));
             int result = Mathf.Clamp(Mathf.RoundToInt(raw), min, max);
             GUILayout.Label(result.ToString(), GUILayout.Width(60f));
-            Tip(tip);
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             return result;
@@ -250,11 +266,10 @@ namespace TrainServiceRework
         private static float FactorSlider(string label, float value, float min, float max, string tip)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label(label, GUILayout.Width(380f));
+            LabelWithTip(label, tip);
             float raw = GUILayout.HorizontalSlider(value, min, max, GUILayout.Width(220f));
             float result = Mathf.Clamp(Mathf.Round(raw * 20f) / 20f, min, max);
             GUILayout.Label("× " + result.ToString("0.00"), GUILayout.Width(60f));
-            Tip(tip);
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             return result;
@@ -263,11 +278,11 @@ namespace TrainServiceRework
         private float SecondsSlider(ResourceType type, string labelId, float value, float max, float step)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label("   " + L(TrainServiceReworkTranslations.S(labelId)), GUILayout.Width(380f));
+            // tooltip calculated with the current value (value of the previous frame – identical while not dragging)
+            LabelWithTip("   " + L(TrainServiceReworkTranslations.S(labelId)), TipSeconds(type, labelId, value));
             float raw = GUILayout.HorizontalSlider(value, 0f, max, GUILayout.Width(220f));
             float result = Mathf.Clamp(Mathf.Round(raw / step) * step, 0f, max);
             GUILayout.Label(result.ToString("0.##") + " " + L(TrainServiceReworkTranslations.S("unit_seconds")), GUILayout.Width(110f));
-            Tip(TipSeconds(type, labelId, result));
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             return result;
@@ -278,6 +293,20 @@ namespace TrainServiceRework
         /// by the UMM controls. Text and mouse position (screen) go to an own overlay that is drawn on top of
         /// everything and stays inside the screen.
         /// </summary>
+        private static Rect settingsArea;
+
+        /// <summary>First call in Draw: remembers position and width of the settings area (screen coordinates).</summary>
+        private static void CaptureArea()
+        {
+            Rect r = GUILayoutUtility.GetRect(0f, 0f, GUILayout.ExpandWidth(true));
+
+            if (Event.current.type != EventType.Repaint)
+                return;
+
+            Vector2 topLeft = GUIUtility.GUIToScreenPoint(new Vector2(r.x, r.y));
+            settingsArea = new Rect(topLeft.x, topLeft.y, r.width, Mathf.Max(0f, Screen.height - topLeft.y));
+        }
+
         private static void DrawTooltip()
         {
             if (Event.current.type != EventType.Repaint)
@@ -286,7 +315,7 @@ namespace TrainServiceRework
             string tooltip = GUI.tooltip;
 
             if (!string.IsNullOrEmpty(tooltip))
-                SettingsTooltipOverlay.Show(tooltip, GUIUtility.GUIToScreenPoint(Event.current.mousePosition));
+                SettingsTooltipOverlay.Show(tooltip, GUIUtility.GUIToScreenPoint(Event.current.mousePosition), settingsArea, GUI.matrix, GUI.skin);
 
             // otherwise UMM shows it a second time
             GUI.tooltip = string.Empty;
@@ -318,8 +347,12 @@ namespace TrainServiceRework
                 // own licenses (maintenance) – before a savegame is loaded
                 MaintenanceLicenses.Register();
 
-                harmony = new Harmony(entry.Info.Id);
-                harmony.PatchAll();
+                // PatchAll exactly once (UMM can call Load again when the mod is toggled)
+                if (harmony == null)
+                {
+                    harmony = new Harmony(entry.Info.Id);
+                    harmony.PatchAll();
+                }
 
                 // Immersive Service runtime + optional multiplayer bridge.
                 ImmersiveServiceSystem.CreateRunner();
@@ -396,28 +429,37 @@ namespace TrainServiceRework
     }
 
     // =========================================================
-    // SETTINGS TOOLTIP OVERLAY
-    // Drawn as an own window on top of the UMM window; placed next to the mouse and moved so that it never
-    // leaves the screen (left of the mouse if there is no room on the right, above it if there is no room below).
+    // SETTINGS TOOLTIP OVERLAY (same as CareerRework)
+    // Own window on top of the UMM window (nothing of UMM is drawn over it), opaque, width based on the settings area
+    // (45 %, min 320, max 560), always inside the UMM window, never under the mouse pointer.
     // =========================================================
     public class SettingsTooltipOverlay : MonoBehaviour
     {
-        private const float Width = 460f;
         private const int WindowId = 0x7A51_0187;
+        private const float Gap = 16f;
+
+        private static readonly System.Reflection.FieldInfo? ummWindowRectField =
+            AccessTools.Field(typeof(UnityModManager.UI), "mWindowRect");
 
         private static SettingsTooltipOverlay? instance;
         private static string text = string.Empty;
         private static Vector2 mouse;
+        private static Rect area;
+        private static Matrix4x4 matrix = Matrix4x4.identity;
+        private static GUISkin? skin;
         private static int shownFrame = -10;
 
         private GUIStyle? labelStyle;
-        private GUIContent content = new GUIContent();
+        private readonly GUIContent content = new GUIContent();
         private Rect rect;
 
-        public static void Show(string tooltip, Vector2 screenMouse)
+        public static void Show(string tooltip, Vector2 screenMouse, Rect settingsArea, Matrix4x4 guiMatrix, GUISkin guiSkin)
         {
             text = tooltip;
             mouse = screenMouse;
+            area = settingsArea;
+            matrix = guiMatrix;
+            skin = guiSkin;
             shownFrame = Time.frameCount;
 
             if (instance == null)
@@ -428,11 +470,38 @@ namespace TrainServiceRework
             }
         }
 
+        /// <summary>Window of the mod manager (GUI coordinates of UMM), whole screen as fallback.</summary>
+        private static Rect Bounds()
+        {
+            Rect screen = new Rect(0f, 0f, Screen.width, Screen.height);
+
+            try
+            {
+                if (ummWindowRectField != null && UnityModManager.UI.Instance != null &&
+                    ummWindowRectField.GetValue(UnityModManager.UI.Instance) is Rect window && window.width > 50f && window.height > 50f)
+                    return window;
+            }
+            catch (Exception)
+            {
+                // fallback below
+            }
+
+            return screen;
+        }
+
         private void OnGUI()
         {
-            // only while the settings are drawn (the tooltip is set again every frame)
-            if (string.IsNullOrEmpty(text) || Time.frameCount - shownFrame > 2)
+            // only while the settings report a tooltip (current or last frame)
+            if (string.IsNullOrEmpty(text) || Time.frameCount - shownFrame > 1)
                 return;
+
+            Matrix4x4 oldMatrix = GUI.matrix;
+            GUISkin oldSkin = GUI.skin;
+
+            GUI.matrix = matrix;
+
+            if (skin != null)
+                GUI.skin = skin;
 
             GUI.depth = -10000;
 
@@ -449,24 +518,49 @@ namespace TrainServiceRework
 
             content.text = text;
 
-            float width = Mathf.Min(Width, Screen.width - 8f);
-            float height = Mathf.Min(labelStyle.CalcHeight(content, width), Screen.height - 8f);
+            Rect bounds = Bounds();
 
-            float x = mouse.x + 18f;
-            float y = mouse.y + 12f;
+            // settings area inside the UMM window
+            Rect inner = area.width > 50f ? area : bounds;
+            float left = Mathf.Max(inner.xMin, bounds.xMin + 4f);
+            float right = Mathf.Min(inner.xMax, bounds.xMax - 4f);
+            float top = bounds.yMin + 4f;
+            float bottom = bounds.yMax - 4f;
+            float space = Mathf.Max(100f, right - left);
 
-            if (x + width > Screen.width - 4f)
-                x = mouse.x - width - 18f;
+            float width = Mathf.Min(Mathf.Clamp(space * 0.45f, 320f, 560f), space);
+            float height = Mathf.Min(labelStyle.CalcHeight(content, width), bottom - top);
 
-            if (y + height > Screen.height - 4f)
-                y = mouse.y - height - 12f;
+            // horizontal: left of the mouse, otherwise right, otherwise clamped
+            float x = mouse.x - Gap - width;
 
-            x = Mathf.Clamp(x, 4f, Mathf.Max(4f, Screen.width - width - 4f));
-            y = Mathf.Clamp(y, 4f, Mathf.Max(4f, Screen.height - height - 4f));
+            if (x < left)
+                x = mouse.x + Gap;
+
+            if (x + width > right)
+                x = Mathf.Clamp(mouse.x - width / 2f, left, right - width);
+
+            // vertical: below the mouse, otherwise above
+            float y = mouse.y + Gap;
+
+            if (y + height > bottom)
+                y = mouse.y - Gap - height;
+
+            y = Mathf.Clamp(y, top, Mathf.Max(top, bottom - height));
+
+            // never under the mouse pointer (clamped horizontally): move it below or above the pointer
+            Rect candidate = new Rect(x, y, width, height);
+
+            if (candidate.Contains(mouse))
+                y = mouse.y + Gap + height <= bottom ? mouse.y + Gap : Mathf.Max(top, mouse.y - Gap - height);
+
             rect = new Rect(x, y, width, height);
 
             GUI.Window(WindowId, rect, DrawWindow, GUIContent.none, GUIStyle.none);
             GUI.BringWindowToFront(WindowId);
+
+            GUI.matrix = oldMatrix;
+            GUI.skin = oldSkin;
         }
 
         private void DrawWindow(int id)
@@ -474,7 +568,8 @@ namespace TrainServiceRework
             Rect local = new Rect(0f, 0f, rect.width, rect.height);
             Color oldColor = GUI.color;
 
-            GUI.color = new Color(0f, 0f, 0f, 0.92f);
+            // opaque background – nothing of the mod manager shines through
+            GUI.color = new Color(0.08f, 0.08f, 0.08f, 1f);
             GUI.DrawTexture(local, Texture2D.whiteTexture);
 
             GUI.color = new Color(1f, 0.8f, 0.3f, 1f);

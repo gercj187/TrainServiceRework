@@ -612,6 +612,8 @@ namespace TrainServiceRework
     // =========================================================
     public static class ExplosionFullReset
     {
+        private static readonly FieldInfo? usingExplodedModelField = AccessTools.Field(typeof(ExplosionModelHandler), "usingExplodedModel");
+
         public static void ResetCar(TrainCar car)
         {
             if (car == null)
@@ -626,8 +628,7 @@ namespace TrainServiceRework
 
             if (handler != null)
             {
-                var field = AccessTools.Field(typeof(ExplosionModelHandler), "usingExplodedModel");
-                field?.SetValue(handler, true);
+                usingExplodedModelField?.SetValue(handler, true);
 
                 handler.RevertToUnexplodedModel();
             }
@@ -655,9 +656,11 @@ namespace TrainServiceRework
 
                 if (type.Name.Contains("CargoReaction"))
                 {
-                    AccessTools.Field(type, "isExploded")?.SetValue(comp, false);
-                    AccessTools.Field(type, "aboutToExplode")?.SetValue(comp, false);
-                    AccessTools.Field(type, "initialized")?.SetValue(comp, false);
+                    // plain reflection: no AccessTools warning for cargo reaction types without these fields
+                    const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+                    type.GetField("isExploded", flags)?.SetValue(comp, false);
+                    type.GetField("aboutToExplode", flags)?.SetValue(comp, false);
+                    type.GetField("initialized", flags)?.SetValue(comp, false);
                 }
             }
 
@@ -967,6 +970,27 @@ namespace TrainServiceRework
         private static MethodInfo? persistentFinalizeMethod;
         private static MethodInfo? persistentFindNearestTrackMethod;
 
+        /// <summary>Type lookup without the "could not find type" warning of AccessTools.TypeByName (no log spam).</summary>
+        private static Type? QuietType(string fullName)
+        {
+            foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                try
+                {
+                    Type? type = assembly.GetType(fullName, false);
+
+                    if (type != null)
+                        return type;
+                }
+                catch (Exception)
+                {
+                    // dynamic / broken assemblies
+                }
+            }
+
+            return null;
+        }
+
         public static void TryPatch()
         {
             if (patchesApplied || patchingFailed)
@@ -978,9 +1002,9 @@ namespace TrainServiceRework
 
             patchingFailed = true;
 
-            Type? emptyHaulGeneratorType = AccessTools.TypeByName("PersistentJobsMod.JobGenerators.EmptyHaulJobGenerator");
-            Type? unusedTrainCarDeleterPatchesType = AccessTools.TypeByName("PersistentJobsMod.HarmonyPatches.JobGeneration.UnusedTrainCarDeleter_Patches");
-            Type? carTrackAssignmentType = AccessTools.TypeByName("PersistentJobsMod.Utilities.CarTrackAssignment");
+            Type? emptyHaulGeneratorType = QuietType("PersistentJobsMod.JobGenerators.EmptyHaulJobGenerator");
+            Type? unusedTrainCarDeleterPatchesType = QuietType("PersistentJobsMod.HarmonyPatches.JobGeneration.UnusedTrainCarDeleter_Patches");
+            Type? carTrackAssignmentType = QuietType("PersistentJobsMod.Utilities.CarTrackAssignment");
 
             // old Persistent Jobs (PersistentJobsMod) not installed: nothing to do, never checked again
             if (emptyHaulGeneratorType == null || unusedTrainCarDeleterPatchesType == null || carTrackAssignmentType == null)

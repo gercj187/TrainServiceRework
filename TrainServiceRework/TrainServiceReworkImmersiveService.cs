@@ -45,6 +45,12 @@ namespace TrainServiceRework
 
         public bool RefundUnfinished = true;
 
+        // damaged car jobs (also decided by the host in multiplayer)
+        public bool DamagedJobs = true;
+        public float DamagedThreshold = 50f;
+        public float SoftDamagedThreshold = 75f;
+        public float SoftDamagedChance = 10f;
+
         public int ParallelLimit => Mathf.Clamp(MaxParallelModules, 1, 8);
 
         public static ImmersiveServiceConfig FromSettings(Settings s)
@@ -61,7 +67,11 @@ namespace TrainServiceRework
                 SecondsWheels = s.SecondsWheels,
                 SecondsMechanical = s.SecondsMechanical,
                 SecondsElectrical = s.SecondsElectrical,
-                RefundUnfinished = s.RefundUnfinished
+                RefundUnfinished = s.RefundUnfinished,
+                DamagedJobs = s.DamagedJobs,
+                DamagedThreshold = s.DamagedThreshold,
+                SoftDamagedThreshold = s.SoftDamagedThreshold,
+                SoftDamagedChance = s.SoftDamagedChance
             };
         }
 
@@ -301,6 +311,10 @@ namespace TrainServiceRework
             localConfig = ImmersiveServiceConfig.FromSettings(Main.Settings);
         }
 
+        /// <summary>
+        /// Host settings of the running multiplayer session. GRUNDREGEL: kept in memory ONLY – never written into the
+        /// client's Main.Settings and never saved; after leaving the session the client's own settings apply again.
+        /// </summary>
         public static void ApplyHostConfig(ImmersiveServiceConfig config)
         {
             hostConfig = config;

@@ -109,8 +109,9 @@ namespace TrainServiceRework
         private static readonly FieldInfo? nestedTasksField = AccessTools.Field(typeof(SequentialTasks), "tasks");
         private static readonly FieldInfo? parallelTasksField = AccessTools.Field(typeof(ParallelTasks), "tasks");
 
-        public static bool Enabled => Main.Settings.DamagedJobs;
-        public static float Threshold => Mathf.Clamp(Main.Settings.DamagedThreshold, 5f, 95f);
+        // read from the active config (local settings, or the host settings in multiplayer – never saved on clients)
+        public static bool Enabled => ImmersiveServiceSystem.Config.DamagedJobs;
+        public static float Threshold => Mathf.Clamp(ImmersiveServiceSystem.Config.DamagedThreshold, 5f, 95f);
 
         /// <summary>Host or single player (clients get everything from the host).</summary>
         public static bool IsAuthority => !ImmersiveServiceMultiplayer.IsClientOnly;
@@ -977,8 +978,8 @@ namespace TrainServiceRework
         // Between the soft threshold (e.g. 75 %) and the hard one (e.g. 50 %) a car MAY become a damaged car: only when
         // it gets a new job (job generation), with a chance. Once chosen it stays a damaged car until it is repaired.
 
-        public static float SoftThreshold => Mathf.Clamp(Main.Settings.SoftDamagedThreshold, Threshold, 99f);
-        public static float SoftChance => Mathf.Clamp01(Main.Settings.SoftDamagedChance / 100f);
+        public static float SoftThreshold => Mathf.Clamp(ImmersiveServiceSystem.Config.SoftDamagedThreshold, Threshold, 99f);
+        public static float SoftChance => Mathf.Clamp01(ImmersiveServiceSystem.Config.SoftDamagedChance / 100f);
 
         private static readonly HashSet<string> softDamaged = new HashSet<string>(StringComparer.Ordinal);
         private static readonly Dictionary<string, long> softRolled = new Dictionary<string, long>(StringComparer.Ordinal);
@@ -1678,11 +1679,13 @@ namespace TrainServiceRework
 
         private static float EstimateRepairSeconds(List<TrainCar> cars)
         {
-            if (!Main.Settings.ImmersiveService)
+            ImmersiveServiceConfig cfg = ImmersiveServiceSystem.Config;
+
+            if (!cfg.Enabled)
                 return 0f;
 
             float missing = cars.Sum(c => 100f - Condition(c));
-            return missing * Mathf.Max(0f, Main.Settings.SecondsBody) * 1.5f;
+            return missing * Mathf.Max(0f, cfg.SecondsBody) * 1.5f;
         }
 
         // =====================================================
