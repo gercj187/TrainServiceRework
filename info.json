@@ -1,9 +1,8 @@
 {
 	"Id": "TrainServiceRework",
-	"Version": "1.03.00",
+	"Version": "1.04.00",
 	"DisplayName": "TrainServiceRework",
 	"Author": "CJ187",
-	"Credits": "Coookie, NotAnOption and ChatGPT",
 	"EntryMethod": "TrainServiceRework.Main.Load",
 	"ManagerVersion": "0.27.2",
 	"HomePage": "https://www.nexusmods.com/derailvalley/mods/1484",
