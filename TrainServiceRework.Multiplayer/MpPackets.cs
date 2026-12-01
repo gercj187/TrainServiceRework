@@ -14,6 +14,10 @@ namespace TrainServiceRework.Multiplayer
         public int MaxParallelModules = 2;
         public float[] Seconds = new float[8];
         public bool RefundUnfinished = true;
+        public bool DamagedJobs = true;
+        public float DamagedThreshold = 50f;
+        public float SoftDamagedThreshold = 75f;
+        public float SoftDamagedChance = 10f;
 
         public static ImmersiveServiceConfigPacket FromConfig(ImmersiveServiceConfig c)
         {
@@ -26,7 +30,11 @@ namespace TrainServiceRework.Multiplayer
                     c.SecondsFuel, c.SecondsOil, c.SecondsSand, c.SecondsElectric,
                     c.SecondsBody, c.SecondsWheels, c.SecondsMechanical, c.SecondsElectrical
                 },
-                RefundUnfinished = c.RefundUnfinished
+                RefundUnfinished = c.RefundUnfinished,
+                DamagedJobs = c.DamagedJobs,
+                DamagedThreshold = c.DamagedThreshold,
+                SoftDamagedThreshold = c.SoftDamagedThreshold,
+                SoftDamagedChance = c.SoftDamagedChance
             };
         }
 
@@ -46,7 +54,11 @@ namespace TrainServiceRework.Multiplayer
                 SecondsWheels = S(5),
                 SecondsMechanical = S(6),
                 SecondsElectrical = S(7),
-                RefundUnfinished = RefundUnfinished
+                RefundUnfinished = RefundUnfinished,
+                DamagedJobs = DamagedJobs,
+                DamagedThreshold = DamagedThreshold,
+                SoftDamagedThreshold = SoftDamagedThreshold,
+                SoftDamagedChance = SoftDamagedChance
             };
         }
 
@@ -62,6 +74,10 @@ namespace TrainServiceRework.Multiplayer
                 writer.Write(seconds[i]);
 
             writer.Write(RefundUnfinished);
+            writer.Write(DamagedJobs);
+            writer.Write(DamagedThreshold);
+            writer.Write(SoftDamagedThreshold);
+            writer.Write(SoftDamagedChance);
         }
 
         public void Deserialize(BinaryReader reader)
@@ -76,6 +92,10 @@ namespace TrainServiceRework.Multiplayer
                 Seconds[i] = reader.ReadSingle();
 
             RefundUnfinished = reader.ReadBoolean();
+            DamagedJobs = reader.ReadBoolean();
+            DamagedThreshold = reader.ReadSingle();
+            SoftDamagedThreshold = reader.ReadSingle();
+            SoftDamagedChance = reader.ReadSingle();
         }
     }
 
