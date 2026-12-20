@@ -697,6 +697,15 @@ function Update-Repository($Mod) {
 function Find-DvDir {
     $list = New-Object System.Collections.Generic.List[string]
     if ($env:DV_INSTALL_DIR) { $list.Add($env:DV_INSTALL_DIR) }
+    # Steam-Eintrag von Derail Valley (App 588030) - gilt fuer jede Steam-Bibliothek
+    foreach ($key in @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 588030',
+                       'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 588030')) {
+        try {
+            $loc = (Get-ItemProperty -LiteralPath $key -Name InstallLocation -ErrorAction Stop).InstallLocation
+            if ($loc) { $list.Add([string]$loc) }
+        }
+        catch { }
+    }
     $texts = @()
     foreach ($f in @(Get-ChildItem -LiteralPath $Root -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in @(".props", ".targets", ".user") })) {
         $texts += [System.IO.File]::ReadAllText($f.FullName)
@@ -714,7 +723,12 @@ function Find-DvDir {
         'C:\Program Files (x86)\Steam\steamapps\common\Derail Valley',
         'C:\Program Files\Steam\steamapps\common\Derail Valley')) { $list.Add($d) }
     foreach ($d in $list) {
-        if ($d -and (Test-Path -LiteralPath (Join-Path (Join-Path $d "DerailValley_Data") "Managed"))) { return $d.TrimEnd('\', '/') }
+        # .NET statt Join-Path/Test-Path: Kandidaten auf nicht vorhandenen Laufwerken (z.B. D:) duerfen keinen Fehler werfen
+        if (-not $d) { continue }
+        try {
+            if ([System.IO.Directory]::Exists([System.IO.Path]::Combine($d, "DerailValley_Data", "Managed"))) { return $d.TrimEnd('\', '/') }
+        }
+        catch { }
     }
     return $null
 }

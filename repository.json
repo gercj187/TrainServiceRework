@@ -2,6 +2,12 @@
 	"Releases": [
 		{
 			"Id": "TrainServiceRework",
+			"Version": "1.05.00",
+			"DownloadUrl": "https://github.com/gercj187/TrainServiceRework/releases/download/TrainServiceRework/TrainServiceRework_v1.05.00.zip",
+			"changelog": "performance optimizations, brakedowncrane job implementation"
+		},
+		{
+			"Id": "TrainServiceRework",
 			"Version": "1.04.00",
 			"DownloadUrl": "https://github.com/gercj187/TrainServiceRework/releases/download/TrainServiceRework/TrainServiceRework_v1.04.00.zip",
 			"changelog": "multiplayer client settings hotfix"

@@ -1,11 +1,12 @@
 {
 	"Id": "TrainServiceRework",
-	"Version": "1.04.00",
+	"Version": "1.05.00",
 	"DisplayName": "TrainServiceRework",
 	"Author": "CJ187",
 	"EntryMethod": "TrainServiceRework.Main.Load",
+	"AssemblyName": "TrainServiceRework.dll",
 	"ManagerVersion": "0.27.2",
+	"LoadAfter": [ "Multiplayer" ],
 	"HomePage": "https://www.nexusmods.com/derailvalley/mods/1484",
-	"Repository": "https://raw.githubusercontent.com/gercj187/TrainServiceRework/refs/heads/main/repository.json",
-	"LoadAfter": ["Multiplayer"]
+	"Repository": "https://raw.githubusercontent.com/gercj187/TrainServiceRework/refs/heads/main/repository.json"
 }
