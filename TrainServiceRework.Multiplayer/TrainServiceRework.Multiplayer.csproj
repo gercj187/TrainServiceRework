@@ -14,10 +14,7 @@
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <DebugType>none</DebugType>
 
-    <!-- paths – adjust if needed -->
-    <DvManaged>S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed</DvManaged>
-    <!-- MultiplayerAPI.dll from the installed multiplayer mod (or Mods.inactive\Multiplayer) -->
-    <DvMultiplayer>$(DvManaged)\..\..\Mods\Multiplayer</DvMultiplayer>
+    <!-- game path and MultiplayerAPI.dll: found automatically, see ../Directory.Build.props -->
   </PropertyGroup>
 
   <ItemGroup>
@@ -28,7 +25,7 @@
 
   <ItemGroup>
     <!-- compile only, NOT packed: the multiplayer mod brings it itself -->
-    <Reference Include="MultiplayerAPI"><HintPath>$(DvMultiplayer)\MultiplayerAPI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="MultiplayerAPI"><HintPath>$(DvMultiplayerApi)</HintPath><Private>false</Private></Reference>
     <Reference Include="Assembly-CSharp"><HintPath>$(DvManaged)\Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="DV.ThingTypes"><HintPath>$(DvManaged)\DV.ThingTypes.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityModManager"><HintPath>$(DvManaged)\UnityModManager\UnityModManager.dll</HintPath><Private>false</Private></Reference>
@@ -36,12 +33,14 @@
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(DvManaged)\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 
-  <!-- built AFTER TrainServiceRework.dll → copy both, then package (Release) -->
+  <!-- built AFTER TrainServiceRework.dll → copy to build folder (packaging only via build.ps1 / update.ps1) -->
   <Target Name="PostBuild" AfterTargets="PostBuildEvent">
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="../build/" />
+  </Target>
 
-    <Exec Condition="'$(ConfigurationName)' == 'Release' And '$(OS)' == 'Windows_NT'" Command="powershell -executionpolicy bypass -Command &quot;(../package.ps1)&quot;" />
-    <Exec Condition="'$(ConfigurationName)' == 'Release' And '$(OS)' != 'Windows_NT'" Command="pwsh -Command &quot;(../package.ps1)&quot;" />
+  <Target Name="DvCheckMultiplayerApi" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(DvMultiplayerApi)' == '' Or !Exists('$(DvMultiplayerApi)')"
+           Text="MultiplayerAPI.dll not found (Mods\Multiplayer, Mods.inactive\Multiplayer or ..\Multiplayer). Install the multiplayer mod or build with /p:DvMultiplayerApi=&quot;...\MultiplayerAPI.dll&quot;." />
   </Target>
 
 </Project>

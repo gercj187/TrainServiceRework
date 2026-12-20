@@ -18,6 +18,8 @@ namespace TrainServiceRework.Multiplayer
         public float DamagedThreshold = 50f;
         public float SoftDamagedThreshold = 75f;
         public float SoftDamagedChance = 10f;
+        public float Be2BatteryCapacity = 25f;
+        public float SpecialVehiclePayFactor = 3f;
 
         public static ImmersiveServiceConfigPacket FromConfig(ImmersiveServiceConfig c)
         {
@@ -34,7 +36,9 @@ namespace TrainServiceRework.Multiplayer
                 DamagedJobs = c.DamagedJobs,
                 DamagedThreshold = c.DamagedThreshold,
                 SoftDamagedThreshold = c.SoftDamagedThreshold,
-                SoftDamagedChance = c.SoftDamagedChance
+                SoftDamagedChance = c.SoftDamagedChance,
+                Be2BatteryCapacity = c.Be2BatteryCapacity,
+                SpecialVehiclePayFactor = c.SpecialVehiclePayFactor
             };
         }
 
@@ -58,7 +62,9 @@ namespace TrainServiceRework.Multiplayer
                 DamagedJobs = DamagedJobs,
                 DamagedThreshold = DamagedThreshold,
                 SoftDamagedThreshold = SoftDamagedThreshold,
-                SoftDamagedChance = SoftDamagedChance
+                SoftDamagedChance = SoftDamagedChance,
+                Be2BatteryCapacity = Be2BatteryCapacity,
+                SpecialVehiclePayFactor = SpecialVehiclePayFactor
             };
         }
 
@@ -78,6 +84,8 @@ namespace TrainServiceRework.Multiplayer
             writer.Write(DamagedThreshold);
             writer.Write(SoftDamagedThreshold);
             writer.Write(SoftDamagedChance);
+            writer.Write(Be2BatteryCapacity);
+            writer.Write(SpecialVehiclePayFactor);
         }
 
         public void Deserialize(BinaryReader reader)
@@ -96,6 +104,8 @@ namespace TrainServiceRework.Multiplayer
             DamagedThreshold = reader.ReadSingle();
             SoftDamagedThreshold = reader.ReadSingle();
             SoftDamagedChance = reader.ReadSingle();
+            Be2BatteryCapacity = reader.ReadSingle();
+            SpecialVehiclePayFactor = reader.ReadSingle();
         }
     }
 

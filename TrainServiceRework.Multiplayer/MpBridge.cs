@@ -37,6 +37,13 @@ namespace TrainServiceRework.Multiplayer
                 OnClientStarted(MultiplayerAPI.Client);
         }
 
+        public bool IsInSession()
+        {
+            return MultiplayerAPI.IsMultiplayerLoaded
+                && MultiplayerAPI.Instance != null
+                && (MultiplayerAPI.Instance.IsConnected || server != null);
+        }
+
         public bool IsClientOnly()
         {
             return MultiplayerAPI.IsMultiplayerLoaded
