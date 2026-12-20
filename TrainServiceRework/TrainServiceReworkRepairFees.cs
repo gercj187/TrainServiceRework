@@ -336,6 +336,12 @@ namespace TrainServiceRework
             HashSet<string> ids = new HashSet<string>(refreshCars, StringComparer.Ordinal);
             refreshCars.Clear();
 
+            // multiplayer: the multiplayer mod owns the booklets (one per job, synced to all players). Printing a
+            // second one for the same job is blocked by it and ends in a NullReferenceException inside the
+            // multiplayer mod – so no reprint there; the job payment itself is already lowered.
+            if (ImmersiveServiceMultiplayer.InSession)
+                return;
+
             Transform? player = null;
 
             try
@@ -630,7 +636,7 @@ namespace TrainServiceRework
                 try
                 {
                     if (module.statusText != null)
-                        module.statusText.text = LocalizationAPI.L(TrainServiceReworkTranslations.RepairNeedsJobKey);
+                        module.statusText.text = UiText.RepairNeedsJob;
                 }
                 catch
                 {
@@ -720,7 +726,7 @@ namespace TrainServiceRework
                 }
 
                 __instance.statusText.color = __instance.colHardError;
-                __instance.statusText.text = LocalizationAPI.L(TrainServiceReworkTranslations.RepairNoJobKey);
+                __instance.statusText.text = UiText.RepairNoJob;
             }
             catch
             {

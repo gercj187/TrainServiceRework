@@ -51,6 +51,12 @@ namespace TrainServiceRework
         public float SoftDamagedThreshold = 75f;
         public float SoftDamagedChance = 10f;
 
+        // BE2 battery capacity (units, 360 = vanilla)
+        public float Be2BatteryCapacity = 25f;
+
+        // payment factor of damaged-car jobs with special vehicles (crane, crew vehicles, mod cars)
+        public float SpecialVehiclePayFactor = 3f;
+
         public int ParallelLimit => Mathf.Clamp(MaxParallelModules, 1, 8);
 
         public static ImmersiveServiceConfig FromSettings(Settings s)
@@ -71,7 +77,9 @@ namespace TrainServiceRework
                 DamagedJobs = s.DamagedJobs,
                 DamagedThreshold = s.DamagedThreshold,
                 SoftDamagedThreshold = s.SoftDamagedThreshold,
-                SoftDamagedChance = s.SoftDamagedChance
+                SoftDamagedChance = s.SoftDamagedChance,
+                Be2BatteryCapacity = s.Be2BatteryCapacity,
+                SpecialVehiclePayFactor = s.SpecialVehiclePayFactor
             };
         }
 
@@ -192,6 +200,7 @@ namespace TrainServiceRework
         {
             ImmersiveServiceSystem.Tick(Time.deltaTime);
             DamagedJobSystem.Tick();
+            Be2BatteryCapacity.Tick();
         }
     }
 
@@ -294,6 +303,13 @@ namespace TrainServiceRework
             }
         }
 
+        /// <summary>Runs a coroutine on the service runner (exists from Main.Load on).</summary>
+        public static void RunLater(System.Collections.IEnumerator routine)
+        {
+            if (runnerObject != null && runnerObject.GetComponent<ImmersiveServiceRunner>() is ImmersiveServiceRunner runner)
+                runner.StartCoroutine(routine);
+        }
+
         public static void CreateRunner()
         {
             RefreshLocalConfig();
@@ -304,6 +320,15 @@ namespace TrainServiceRework
             runnerObject = new GameObject("TrainServiceRework_ImmersiveService");
             UnityEngine.Object.DontDestroyOnLoad(runnerObject);
             runnerObject.AddComponent<ImmersiveServiceRunner>();
+        }
+
+        /// <summary>Mod unload: stops the runner (the new instance creates its own).</summary>
+        public static void DestroyRunner()
+        {
+            if (runnerObject != null)
+                UnityEngine.Object.Destroy(runnerObject);
+
+            runnerObject = null;
         }
 
         public static void RefreshLocalConfig()
@@ -991,9 +1016,15 @@ namespace TrainServiceRework
             {
                 Dictionary<ResourceType, LocoParameterData> parameters = job.Params.GetCarPitStopParameters();
 
-                if (parameters != null && parameters.ContainsKey(job.Resource))
+                if (parameters != null && parameters.TryGetValue(job.Resource, out LocoParameterData data))
                 {
-                    job.Params.UpdateCarPitStopParameter(job.Resource, delta);
+                    // never more than fits / less than is there: float rounding of the steps otherwise makes the game
+                    // write "Unexpected state: 3E-05 of Sand doesn't have space in containers" (with a stack trace)
+                    float room = Mathf.Max(0f, data.maxValue - data.value);
+                    float applied = delta > 0f ? Mathf.Min(delta, room) : Mathf.Max(delta, -Mathf.Max(0f, data.value));
+
+                    if (Mathf.Abs(applied) > 0.0001f)
+                        job.Params.UpdateCarPitStopParameter(job.Resource, applied);
                 }
             }
             catch (Exception ex)
@@ -1406,14 +1437,14 @@ namespace TrainServiceRework
 
                     if (hasSelectedJob)
                     {
-                        label = L(selectedRunning ? TrainServiceReworkTranslations.PitRemainingKey : TrainServiceReworkTranslations.PitDurationKey);
+                        label = selectedRunning ? UiText.PitRemaining : UiText.PitDuration;
                         value = FormatTime(selectedRemaining);
                     }
                     else if (cfg.Enabled && selected != null && module.AbsoluteMaxValue > 0f && cfg.GetSecondsPerUnit(module.resourceType) > 0f)
                     {
                         // only for compatible modules that actually take time
                         float seconds = Mathf.Abs(module.UnitsToBuy) * cfg.GetSecondsPerUnit(module.resourceType);
-                        label = L(TrainServiceReworkTranslations.PitDurationKey);
+                        label = UiText.PitDuration;
                         value = FormatTime(seconds);
                     }
                     else
@@ -1455,7 +1486,7 @@ namespace TrainServiceRework
 
                 if (anyActive)
                 {
-                    total = L(TrainServiceReworkTranslations.PitRemainingKey) + " " + FormatTime(max);
+                    total = UiText.PitRemaining + " " + FormatTime(max);
                 }
                 else if (cfg.Enabled && selected != null)
                 {
@@ -1479,7 +1510,7 @@ namespace TrainServiceRework
                     float makespan = Simulate(items, cfg.ParallelLimit);
 
                     if (makespan > 0f)
-                        total = L(TrainServiceReworkTranslations.PitDurationKey) + " " + FormatTime(makespan);
+                        total = UiText.PitDuration + " " + FormatTime(makespan);
                 }
 
                 SetTotal(state, pit, total);
@@ -2096,12 +2127,6 @@ namespace TrainServiceRework
         // =====================================================
         // HELPERS
         // =====================================================
-        private static string L(string key)
-        {
-            string value = LocalizationAPI.L(key);
-            return string.IsNullOrEmpty(value) ? key : value;
-        }
-
         private static AccessTools.FieldRef<T, F>? SafeRef<T, F>(string fieldName) where T : class
         {
             try

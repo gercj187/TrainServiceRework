@@ -2,14 +2,18 @@ using System;
 using HarmonyLib;
 using UnityEngine;
 using UnityModManagerNet;
-using DV.Localization;
 using DV.ThingTypes;
 
 namespace TrainServiceRework
 {
     public class Settings : UnityModManager.ModSettings
     {
-        public bool EnableLogs = false;
+        // =====================================================
+        // DEBUG (behind the debug master switch, bottom right)
+        // =====================================================
+        public bool DebugOptions = false;
+        public bool EnableLogs = true;      // debug logs – on from installation
+        public bool OwnLogFile = true;      // own log file – on from installation
 
         // =====================================================
         // IMMERSIVE SERVICE
@@ -22,7 +26,7 @@ namespace TrainServiceRework
         public float SecondsFuel = 0.3f;
         public float SecondsOil = 0.6f;
         public float SecondsSand = 0.5f;
-        public float SecondsElectric = 1f;
+        public float SecondsElectric = 15f;       // 0.25 min per battery unit
         public float SecondsBody = 5f;
         public float SecondsWheels = 5f;
         public float SecondsMechanical = 6f;
@@ -37,7 +41,16 @@ namespace TrainServiceRework
         public float DamagedThreshold = 50f;
         public float SoftDamagedThreshold = 75f;
         public float SoftDamagedChance = 10f;
+        public float SpecialVehiclePayFactor = 3f;   // crane, crew vehicles, mod cars (×2 – ×5)
         public float OverhaulPayFactor = 1.25f;
+
+        // =====================================================
+        // BE2 BATTERY
+        // =====================================================
+        public float Be2BatteryCapacity = 25f;
+
+        // settings migration (1 = before the BE2 battery / charging time change, 2 = before debug logs on by default)
+        public int SettingsVersion = 1;
 
         public override void Save(UnityModManager.ModEntry modEntry)
         {
@@ -48,78 +61,120 @@ namespace TrainServiceRework
         // GUI
         // =====================================================
         private static GUIStyle? tipStyle;
-        private static GUIStyle? tooltipLabelStyle;
         private static GUIStyle? headerStyle;
+        private static readonly GUIContent tipContent = new GUIContent(" ?");
+
+        // tooltips with live values (formatted again only when a value or the language changes)
+        private static readonly LiveTip tipParallel = new LiveTip();
+        private static readonly LiveTip tipBe2 = new LiveTip();
+        private static readonly LiveTip tipThreshold = new LiveTip();
+        private static readonly LiveTip tipSoft = new LiveTip();
+        private static readonly LiveTip tipChance = new LiveTip();
+        private static readonly LiveTip tipSpecial = new LiveTip();
+        private static readonly LiveTip tipBody = new LiveTip(), tipWheels = new LiveTip(), tipMech = new LiveTip(), tipElec = new LiveTip();
+        private static readonly LiveTip tipFuel = new LiveTip(), tipOil = new LiveTip(), tipSand = new LiveTip(), tipElectric = new LiveTip();
 
         public void Draw(UnityModManager.ModEntry modEntry)
         {
             EnsureStyles();
             CaptureArea();
 
-            // Clients in multiplayer: the host decides the service settings.
+            bool logsBefore = OwnLogFile;
+
+            // Clients in multiplayer: the host decides the service settings (they are hidden here).
             if (!ImmersiveServiceMultiplayer.IsClientOnly)
             {
-                GUILayout.Label(L(TrainServiceReworkTranslations.S("section_immersive")), headerStyle);
+                GUILayout.Label(UiText.SectionImmersive, headerStyle);
 
-                ImmersiveService = Toggle(ImmersiveService, L(TrainServiceReworkTranslations.S("enabled")), L(TrainServiceReworkTranslations.T("enabled")));
+                ImmersiveService = Toggle(ImmersiveService, UiText.Enabled, UiText.TipEnabled);
 
                 if (ImmersiveService)
                 {
-                    MaxParallelModules = IntSlider(L(TrainServiceReworkTranslations.S("max_parallel")), MaxParallelModules, 1, 8, TipParallel());
+                    if (tipParallel.Changed(MaxParallelModules))
+                        tipParallel.Text = TipParallel();
+
+                    MaxParallelModules = IntSlider(UiText.MaxParallel, MaxParallelModules, 1, 8, tipParallel.Text);
 
                     GUILayout.Space(6f);
-                    GUILayout.Label(L(TrainServiceReworkTranslations.S("time_header")), headerStyle);
+                    GUILayout.Label(UiText.TimeHeader, headerStyle);
 
-                    SecondsBody = SecondsSlider(ResourceType.Car_DMG, "res_body", SecondsBody, 30f, 0.1f);
-                    SecondsWheels = SecondsSlider(ResourceType.Wheels_DMG, "res_wheels", SecondsWheels, 30f, 0.1f);
-                    SecondsMechanical = SecondsSlider(ResourceType.MechanicalPowertrain_DMG, "res_mech", SecondsMechanical, 30f, 0.1f);
-                    SecondsElectrical = SecondsSlider(ResourceType.ElectricalPowertrain_DMG, "res_elec", SecondsElectrical, 30f, 0.1f);
-                    SecondsFuel = SecondsSlider(ResourceType.Fuel, "res_fuel", SecondsFuel, 2f, 0.01f);
-                    SecondsOil = SecondsSlider(ResourceType.Oil, "res_oil", SecondsOil, 5f, 0.01f);
-                    SecondsSand = SecondsSlider(ResourceType.Sand, "res_sand", SecondsSand, 5f, 0.01f);
-                    SecondsElectric = SecondsSlider(ResourceType.ElectricCharge, "res_electric", SecondsElectric, 5f, 0.01f);
+                    SecondsBody = SecondsSlider(ResourceType.Car_DMG, UiText.ResBody, tipBody, SecondsBody, 30f, 0.1f);
+                    SecondsWheels = SecondsSlider(ResourceType.Wheels_DMG, UiText.ResWheels, tipWheels, SecondsWheels, 30f, 0.1f);
+                    SecondsMechanical = SecondsSlider(ResourceType.MechanicalPowertrain_DMG, UiText.ResMech, tipMech, SecondsMechanical, 30f, 0.1f);
+                    SecondsElectrical = SecondsSlider(ResourceType.ElectricalPowertrain_DMG, UiText.ResElec, tipElec, SecondsElectrical, 30f, 0.1f);
+                    SecondsFuel = SecondsSlider(ResourceType.Fuel, UiText.ResFuel, tipFuel, SecondsFuel, 2f, 0.01f);
+                    SecondsOil = SecondsSlider(ResourceType.Oil, UiText.ResOil, tipOil, SecondsOil, 5f, 0.01f);
+                    SecondsSand = SecondsSlider(ResourceType.Sand, UiText.ResSand, tipSand, SecondsSand, 5f, 0.01f);
+                    SecondsElectric = SecondsSlider(ResourceType.ElectricCharge, UiText.ResElectric, tipElectric, SecondsElectric, 60f, 0.25f);
 
                     GUILayout.Space(6f);
 
-                    RefundUnfinished = Toggle(RefundUnfinished, L(TrainServiceReworkTranslations.S("refund")), L(TrainServiceReworkTranslations.T("refund")));
+                    RefundUnfinished = Toggle(RefundUnfinished, UiText.Refund, UiText.TipRefund);
                 }
 
                 GUILayout.Space(10f);
 
-                // ---------------- damaged car jobs ----------------
-                GUILayout.Label(L(TrainServiceReworkTranslations.S("section_damaged")), headerStyle);
+                // ---------------- BE2 battery ----------------
+                GUILayout.Label(UiText.SectionBe2, headerStyle);
 
-                DamagedJobs = Toggle(DamagedJobs, L(TrainServiceReworkTranslations.S("damaged_enabled")), L(TrainServiceReworkTranslations.T("damaged_enabled")));
+                if (tipBe2.Changed(Mathf.Round(Be2BatteryCapacity), SecondsElectric))
+                    tipBe2.Text = TipBe2Capacity();
+
+                Be2BatteryCapacity = IntSlider(UiText.Be2Capacity,
+                    Mathf.RoundToInt(Be2BatteryCapacity), (int)TrainServiceRework.Be2BatteryCapacity.MinCapacity, 360, tipBe2.Text);
+
+                GUILayout.Space(10f);
+
+                // ---------------- damaged car jobs ----------------
+                GUILayout.Label(UiText.SectionDamaged, headerStyle);
+
+                DamagedJobs = Toggle(DamagedJobs, UiText.DamagedEnabled, UiText.TipDamagedEnabled);
 
                 if (DamagedJobs)
                 {
-                    DamagedThreshold = IntSlider(L(TrainServiceReworkTranslations.S("damaged_threshold")) + " (%)",
-                        Mathf.RoundToInt(DamagedThreshold), 10, 90,
-                        string.Format(L(TrainServiceReworkTranslations.T("damaged_threshold")), Mathf.RoundToInt(DamagedThreshold)));
+                    int hard = Mathf.RoundToInt(DamagedThreshold);
+                    int soft = Mathf.RoundToInt(SoftDamagedThreshold);
+                    int chance = Mathf.RoundToInt(SoftDamagedChance);
+
+                    if (tipThreshold.Changed(hard))
+                        tipThreshold.Text = Format(UiText.FmtDamagedThreshold, hard);
+
+                    if (tipSoft.Changed(soft, hard, chance))
+                        tipSoft.Text = Format(UiText.FmtSoftThreshold, soft, hard, chance);
+
+                    if (tipChance.Changed(chance, hard, soft))
+                        tipChance.Text = Format(UiText.FmtSoftChance, chance, hard, soft);
+
+                    if (tipSpecial.Changed(SpecialVehiclePayFactor))
+                        tipSpecial.Text = Format(UiText.FmtSpecialFactor, SpecialVehiclePayFactor.ToString("0.00"),
+                            Mathf.RoundToInt(1000f * SpecialVehiclePayFactor));
+
+                    DamagedThreshold = IntSlider(UiText.DamagedThreshold, hard, 10, 90, tipThreshold.Text);
 
                     // first threshold: may become a damaged car when it gets a new job (chance)
-                    SoftDamagedThreshold = Mathf.Max(DamagedThreshold, IntSlider(L(TrainServiceReworkTranslations.S("soft_threshold")) + " (%)",
-                        Mathf.RoundToInt(SoftDamagedThreshold), 10, 99,
-                        string.Format(L(TrainServiceReworkTranslations.T("soft_threshold")), Mathf.RoundToInt(SoftDamagedThreshold),
-                            Mathf.RoundToInt(DamagedThreshold), Mathf.RoundToInt(SoftDamagedChance))));
+                    SoftDamagedThreshold = Mathf.Max(DamagedThreshold, IntSlider(UiText.SoftThreshold, soft, 10, 99, tipSoft.Text));
 
-                    SoftDamagedChance = IntSlider(L(TrainServiceReworkTranslations.S("soft_chance")) + " (%)",
-                        Mathf.RoundToInt(SoftDamagedChance), 0, 100,
-                        string.Format(L(TrainServiceReworkTranslations.T("soft_chance")), Mathf.RoundToInt(SoftDamagedChance),
-                            Mathf.RoundToInt(DamagedThreshold), Mathf.RoundToInt(SoftDamagedThreshold)));
+                    SoftDamagedChance = IntSlider(UiText.SoftChance, chance, 0, 100, tipChance.Text);
 
-                    // (no payment factor any more: a maintenance job pays the shunting effort + the repair at the pit stop)
+                    // special vehicles (crane, crew vehicles, mod cars): payment factor of their repair jobs
+                    SpecialVehiclePayFactor = FactorSlider(UiText.SpecialFactor, SpecialVehiclePayFactor, 2f, 5f, tipSpecial.Text);
                 }
 
                 GUILayout.Space(10f);
             }
 
-            // debug logs: small, bottom right corner
-            GUILayout.BeginHorizontal();
-            GUILayout.FlexibleSpace();
-            EnableLogs = GUILayout.Toggle(EnableLogs, " " + L(TrainServiceReworkTranslations.S("logs")), GUILayout.ExpandWidth(false));
-            Tip(L(TrainServiceReworkTranslations.T("logs")));
-            GUILayout.EndHorizontal();
+            // ---------------- debug (local settings, also for clients) ----------------
+            if (DebugOptions)
+            {
+                EnableLogs = RightToggle(EnableLogs, UiText.Logs, UiText.TipLogs);
+                OwnLogFile = RightToggle(OwnLogFile, UiText.OwnLogFile, UiText.TipOwnLogFile);
+            }
+
+            // debug master switch: bottom right, like in all own mods
+            DebugOptions = RightToggle(DebugOptions, UiText.Debug, UiText.TipDebug);
+
+            if (OwnLogFile != logsBefore)
+                ModLog.SetEnabled(OwnLogFile);
 
             // changes apply right away (local settings only; host settings are never touched)
             if (GUI.changed && !ImmersiveServiceMultiplayer.IsClientOnly)
@@ -129,19 +184,34 @@ namespace TrainServiceRework
         }
 
         // =====================================================
-        // DYNAMIC TOOLTIPS
+        // DYNAMIC TOOLTIPS (built only when a value changed, see LiveTip)
         // =====================================================
+        private static string Format(string format, params object[] args)
+        {
+            try { return string.Format(format, args); }
+            catch (FormatException) { return format; }
+        }
+
         private string TipParallel()
         {
             // three modules of 60 s each with the current limit
             int slots = Mathf.Clamp(MaxParallelModules, 1, 8);
             int rounds = Mathf.CeilToInt(3f / slots);
-            string total = ImmersiveService_FormatTime(rounds * 60f);
+            string total = ImmersiveServiceSystem.FormatTime(rounds * 60f);
 
-            return string.Format(L(TrainServiceReworkTranslations.T("max_parallel")), MaxParallelModules, total);
+            return Format(UiText.FmtMaxParallel, MaxParallelModules, total);
         }
 
-        private string TipSeconds(ResourceType type, string labelId, float secondsPerUnit)
+        /// <summary>Tooltip of the BE2 battery capacity, calculated with the current values.</summary>
+        private string TipBe2Capacity()
+        {
+            int capacity = Mathf.RoundToInt(Be2BatteryCapacity);
+            float minutes = capacity * Mathf.Max(0f, SecondsElectric) / 60f;
+
+            return Format(UiText.FmtBe2Capacity, capacity, minutes.ToString("0.#"), SecondsElectric.ToString("0.##"));
+        }
+
+        private string TipSeconds(ResourceType type, string label, float secondsPerUnit)
         {
             string unitText;
             float exampleA;
@@ -153,52 +223,47 @@ namespace TrainServiceRework
                 case ResourceType.Wheels_DMG:
                 case ResourceType.MechanicalPowertrain_DMG:
                 case ResourceType.ElectricalPowertrain_DMG:
-                    unitText = L(TrainServiceReworkTranslations.T("unit_percent"));
+                    unitText = UiText.UnitPercent;
                     exampleA = 4.04f;
                     exampleB = 50f;
                     break;
                 case ResourceType.Fuel:
-                    unitText = L(TrainServiceReworkTranslations.T("unit_litre"));
+                    unitText = UiText.UnitLitre;
                     exampleA = 100f;
                     exampleB = 1000f;
                     break;
                 case ResourceType.Oil:
-                    unitText = L(TrainServiceReworkTranslations.T("unit_litre"));
+                    unitText = UiText.UnitLitre;
                     exampleA = 10f;
                     exampleB = 100f;
                     break;
+                case ResourceType.ElectricCharge:
+                    // BE2 battery: half and full charge (default 25 units)
+                    unitText = UiText.UnitGeneric;
+                    exampleA = Mathf.Round(Be2BatteryCapacity / 2f);
+                    exampleB = Mathf.Round(Be2BatteryCapacity);
+                    break;
                 default:
-                    unitText = L(TrainServiceReworkTranslations.T("unit_generic"));
+                    unitText = UiText.UnitGeneric;
                     exampleA = 10f;
                     exampleB = 100f;
                     break;
             }
 
-            return string.Format(
-                L(TrainServiceReworkTranslations.T("seconds")),
-                L(TrainServiceReworkTranslations.S(labelId)),
+            return Format(
+                UiText.FmtSeconds,
+                label,
                 unitText,
                 secondsPerUnit.ToString("0.###"),
                 exampleA.ToString("0.##"),
-                ImmersiveService_FormatTime(exampleA * secondsPerUnit),
+                ImmersiveServiceSystem.FormatTime(exampleA * secondsPerUnit),
                 exampleB.ToString("0.##"),
-                ImmersiveService_FormatTime(exampleB * secondsPerUnit));
-        }
-
-        private static string ImmersiveService_FormatTime(float seconds)
-        {
-            return ImmersiveServiceSystem.FormatTime(seconds);
+                ImmersiveServiceSystem.FormatTime(exampleB * secondsPerUnit));
         }
 
         // =====================================================
         // GUI HELPERS (same pattern as LongerLoadingDelay)
         // =====================================================
-        private static string L(string key)
-        {
-            string value = LocalizationAPI.L(key);
-            return string.IsNullOrEmpty(value) ? key : value;
-        }
-
         private static void EnsureStyles()
         {
             if (tipStyle == null)
@@ -206,15 +271,6 @@ namespace TrainServiceRework
                 tipStyle = new GUIStyle(GUI.skin.label);
                 tipStyle.fontStyle = FontStyle.Bold;
                 tipStyle.normal.textColor = new Color(1f, 0.8f, 0.3f);
-            }
-
-            if (tooltipLabelStyle == null)
-            {
-                tooltipLabelStyle = new GUIStyle(GUI.skin.label);
-                tooltipLabelStyle.wordWrap = true;
-                tooltipLabelStyle.richText = true;
-                tooltipLabelStyle.padding = new RectOffset(10, 10, 8, 8);
-                tooltipLabelStyle.normal.textColor = Color.white;
             }
 
             if (headerStyle == null)
@@ -226,7 +282,8 @@ namespace TrainServiceRework
 
         private static void Tip(string tip)
         {
-            GUILayout.Label(new GUIContent(" ?", tip), tipStyle, GUILayout.ExpandWidth(false));
+            tipContent.tooltip = tip;
+            GUILayout.Label(tipContent, tipStyle, GUILayout.ExpandWidth(false));
         }
 
         private static bool Toggle(bool value, string label, string tip)
@@ -235,6 +292,17 @@ namespace TrainServiceRework
             bool result = GUILayout.Toggle(value, " " + label, GUILayout.ExpandWidth(false));
             Tip(tip);
             GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+            return result;
+        }
+
+        /// <summary>Small toggle at the right border (debug options and the debug master switch).</summary>
+        private static bool RightToggle(bool value, string label, string tip)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.FlexibleSpace();
+            bool result = GUILayout.Toggle(value, " " + label, GUILayout.ExpandWidth(false));
+            Tip(tip);
             GUILayout.EndHorizontal();
             return result;
         }
@@ -275,14 +343,19 @@ namespace TrainServiceRework
             return result;
         }
 
-        private float SecondsSlider(ResourceType type, string labelId, float value, float max, float step)
+        private float SecondsSlider(ResourceType type, string label, LiveTip tip, float value, float max, float step)
         {
+            // tooltip calculated with the current value; the electric charge also depends on the BE2 capacity
+            float extra = type == ResourceType.ElectricCharge ? Mathf.Round(Be2BatteryCapacity) : 0f;
+
+            if (tip.Changed(value, extra))
+                tip.Text = TipSeconds(type, label, value);
+
             GUILayout.BeginHorizontal();
-            // tooltip calculated with the current value (value of the previous frame – identical while not dragging)
-            LabelWithTip("   " + L(TrainServiceReworkTranslations.S(labelId)), TipSeconds(type, labelId, value));
+            LabelWithTip("   " + label, tip.Text);
             float raw = GUILayout.HorizontalSlider(value, 0f, max, GUILayout.Width(220f));
             float result = Mathf.Clamp(Mathf.Round(raw / step) * step, 0f, max);
-            GUILayout.Label(result.ToString("0.##") + " " + L(TrainServiceReworkTranslations.S("unit_seconds")), GUILayout.Width(110f));
+            GUILayout.Label(result.ToString("0.##") + " " + UiText.UnitSeconds, GUILayout.Width(110f));
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             return result;
@@ -340,8 +413,18 @@ namespace TrainServiceRework
             {
                 Settings loaded = UnityModManager.ModSettings.Load<Settings>(entry);
                 Settings = loaded ?? new Settings();
+                MigrateSettings(Settings);
                 Settings.Save(entry);
 
+                // own log file first, so everything after this is in it
+                ModLog.SetEnabled(Settings.OwnLogFile);
+                LogInfo($"TrainServiceRework {entry.Info.Version} loading");
+
+                // translations: lang\*.json once, game language once, then only the I2 event
+                Loc.Init(entry.Path);
+                UiText.Build();
+                Loc.LanguageChanged -= UiText.Build;
+                Loc.LanguageChanged += UiText.Build;
                 TrainServiceReworkTranslations.Initialize();
 
                 // own licenses (maintenance) – before a savegame is loaded
@@ -358,26 +441,68 @@ namespace TrainServiceRework
                 ImmersiveServiceSystem.CreateRunner();
 
                 // Multiplayer only after all mods are loaded (load order not guaranteed)
+                entry.OnLateUpdate -= LateInit;
                 entry.OnLateUpdate += LateInit;
 
                 entry.OnGUI = OnGUI;
                 entry.OnSaveGUI = OnSaveGUI;
+                entry.OnUnload = OnUnload;
 
-                entry.Logger.Log("mod loaded successfully");
-
-                if (Settings.EnableLogs)
-                {
-                    entry.Logger.Log("Debug logging enabled.");
-                }
-
+                LogInfo("mod loaded successfully" + (Settings.EnableLogs ? " (debug logs on)" : string.Empty));
                 return true;
             }
             catch (Exception ex)
             {
-                entry.Logger.Error(
-                    "mod failed to load: " + ex);
-
+                LogError("mod failed to load: " + ex);
                 return false;
+            }
+        }
+
+        private static bool OnUnload(UnityModManager.ModEntry entry)
+        {
+            Loc.LanguageChanged -= UiText.Build;
+            Loc.Shutdown();
+
+            harmony?.UnpatchAll(entry.Info.Id);
+            harmony = null;
+            ImmersiveServiceSystem.DestroyRunner();
+
+            LogInfo("mod unloaded");
+            ModLog.Close();
+            return true;
+        }
+
+        /// <summary>
+        /// Old settings files:
+        /// v1 → v2: the old default of the battery charging time (1 s per unit) becomes the new one (15 s per unit).
+        /// v2 → v3: debug logs and own log file are on by default (Grundregeln) – switched on once.
+        /// v3 → v4: special vehicle payment factor default ×3 (range ×2 – ×5).
+        /// A value the player changed himself afterwards stays.
+        /// </summary>
+        private static void MigrateSettings(Settings settings)
+        {
+            if (settings.SettingsVersion < 2)
+            {
+                if (Mathf.Approximately(settings.SecondsElectric, 1f))
+                    settings.SecondsElectric = 15f;
+
+                settings.SettingsVersion = 2;
+            }
+
+            if (settings.SettingsVersion < 3)
+            {
+                settings.EnableLogs = true;
+                settings.OwnLogFile = true;
+                settings.SettingsVersion = 3;
+            }
+
+            // v3 → v4: special vehicle payment factor ×2 – ×5, default ×3 (old default ×2 and values below ×2 → ×3)
+            if (settings.SettingsVersion < 4)
+            {
+                if (settings.SpecialVehiclePayFactor <= 2f)
+                    settings.SpecialVehiclePayFactor = 3f;
+
+                settings.SettingsVersion = 4;
             }
         }
 
@@ -404,27 +529,43 @@ namespace TrainServiceRework
 
         private static void OnSaveGUI(UnityModManager.ModEntry entry)
         {
+            // only the local settings – values of a host are never in Settings (see ImmersiveServiceSystem.ApplyHostConfig)
             Settings.Save(entry);
             ImmersiveServiceSystem.RefreshLocalConfig();
             ImmersiveServiceMultiplayer.BroadcastConfig();
         }
 
+        // =====================================================
+        // LOGGING: Player.log + own log file (Settings.OwnLogFile)
+        // =====================================================
+
+        /// <summary>Debug message – only with "Debug logs" on.</summary>
         public static void Log(string message)
         {
             if (!Settings.EnableLogs)
                 return;
 
             Debug.Log("[TrainServiceRework] " + message);
+            ModLog.Write(string.Empty, message);
+        }
+
+        /// <summary>Important message (start, version) – always.</summary>
+        public static void LogInfo(string message)
+        {
+            Debug.Log("[TrainServiceRework] " + message);
+            ModLog.Write(string.Empty, message);
         }
 
         public static void LogWarning(string message)
         {
             Debug.LogWarning("[TrainServiceRework] " + message);
+            ModLog.Write("WARNING: ", message);
         }
 
         public static void LogError(string message)
         {
             Debug.LogError("[TrainServiceRework] " + message);
+            ModLog.Write("ERROR: ", message);
         }
     }
 

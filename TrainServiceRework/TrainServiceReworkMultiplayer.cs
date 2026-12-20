@@ -26,6 +26,7 @@ namespace TrainServiceRework
     {
         void Init(string modId);
         bool IsClientOnly();
+        bool IsInSession();
         void BroadcastConfig();
         void SendState(List<KeyValuePair<string, List<ServiceJobView>>> snapshot);
     }
@@ -36,13 +37,35 @@ namespace TrainServiceRework
     public static class ImmersiveServiceMultiplayer
     {
         private const string BridgeDll = "TrainServiceRework.Multiplayer.dll";
-        private const string BridgeType = "TrainServiceRework.Multiplayer.MpBridge";
+        private const string EntryType = "TrainServiceRework.Multiplayer.Entry";
 
         private static IImmersiveServiceMpBridge? bridge;
         private static bool initialized;
+        private static string modId = "TrainServiceRework";
 
         /// <summary>Multiplayer mod active and bridge loaded.</summary>
         public static bool Present => bridge != null;
+
+        /// <summary>A multiplayer session is running (host or client).</summary>
+        public static bool InSession
+        {
+            get
+            {
+                IImmersiveServiceMpBridge? current = bridge;
+
+                if (current == null)
+                    return false;
+
+                try
+                {
+                    return current.IsInSession();
+                }
+                catch
+                {
+                    return false;
+                }
+            }
+        }
 
         /// <summary>Connected but not host → no own service logic, settings hidden.</summary>
         public static bool IsClientOnly
@@ -72,10 +95,15 @@ namespace TrainServiceRework
                 return;
 
             initialized = true;
+            modId = modEntry.Info.Id;
 
             UnityModManager.ModEntry multiplayer = UnityModManager.FindMod("Multiplayer");
+            bool available = multiplayer != null && multiplayer.Enabled && multiplayer.Active;
 
-            if (multiplayer == null || !multiplayer.Enabled || !multiplayer.Active)
+            Main.LogInfo("Multiplayer available: " + available);
+
+            // without multiplayer the extra DLL is never touched
+            if (!available)
                 return;
 
             string path = Path.Combine(modEntry.Path, BridgeDll);
@@ -89,24 +117,44 @@ namespace TrainServiceRework
             try
             {
                 Assembly assembly = Assembly.LoadFrom(path);
-                Type type = assembly.GetType(BridgeType, true);
-                IImmersiveServiceMpBridge? created = Activator.CreateInstance(type) as IImmersiveServiceMpBridge;
+                Type type = assembly.GetType(EntryType, true);
+                MethodInfo? init = type.GetMethod("Init", BindingFlags.Public | BindingFlags.Static);
 
-                if (created == null)
+                if (init == null)
                 {
-                    Main.LogWarning($"{BridgeType} does not implement IImmersiveServiceMpBridge");
+                    Main.LogWarning($"{EntryType}.Init() not found – no synchronisation");
                     return;
                 }
 
-                created.Init(modEntry.Info.Id);
-                bridge = created;
+                // Entry.Init() → Register(new MpBridge())
+                init.Invoke(null, null);
 
-                Main.Log("MULTIPLAYER -> detected, immersive service sync active");
+                if (bridge == null)
+                    Main.LogWarning($"{EntryType}.Init() did not register a bridge – no synchronisation");
             }
             catch (Exception ex)
             {
                 bridge = null;
                 Main.LogError("MULTIPLAYER -> bridge failed: " + ex);
+            }
+        }
+
+        /// <summary>Called by TrainServiceRework.Multiplayer.Entry.Init() with its implementation.</summary>
+        public static void Register(IImmersiveServiceMpBridge implementation)
+        {
+            if (implementation == null || bridge != null)
+                return;
+
+            try
+            {
+                implementation.Init(modId);
+                bridge = implementation;
+                Main.Log("MULTIPLAYER -> detected, immersive service sync active");
+            }
+            catch (Exception ex)
+            {
+                bridge = null;
+                Main.LogError("MULTIPLAYER -> registering the bridge failed: " + ex);
             }
         }
 

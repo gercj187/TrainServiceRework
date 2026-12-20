@@ -881,11 +881,7 @@ namespace TrainServiceRework
                 ? T(TrainServiceReworkTranslations.MaintenanceJobTypeKey)
                 : T(TrainServiceReworkTranslations.DecommissionJobTypeKey);
 
-        private static string T(string key)
-        {
-            string value = LocalizationAPI.L(key);
-            return string.IsNullOrEmpty(value) ? key : value;
-        }
+        private static string T(string key) => Loc.T(key);
 
         private static TemplatePaperData CreateOverview(Job_data job, Parts parts, int page, int total)
         {
@@ -1123,7 +1119,7 @@ namespace TrainServiceRework
                     }
                 }
 
-                string format = LocalizationAPI.L(TrainServiceReworkTranslations.MaintenanceReportRepairKey);
+                string format = Loc.T(TrainServiceReworkTranslations.MaintenanceReportRepairKey);
 
                 if (string.IsNullOrEmpty(format) || !format.Contains("{0}"))
                     format = "Repair {0} to 100 %";
@@ -1484,7 +1480,7 @@ namespace TrainServiceRework
                 return;
 
             string amount = "-$" + cost.Value.ToString("N0", LocalizationAPI.CC);
-            string label = LocalizationAPI.L(TrainServiceReworkTranslations.MaintenanceCostLabelKey);
+            string label = Loc.T(TrainServiceReworkTranslations.MaintenanceCostLabelKey);
 
             if (string.IsNullOrEmpty(label))
                 label = "repair costs:";

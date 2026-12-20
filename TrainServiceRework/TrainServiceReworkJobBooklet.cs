@@ -108,21 +108,21 @@ namespace TrainServiceRework
             switch (kind)
             {
                 case SpecialJobBookletColorKind.DamagedFreight:
-                    return LocalizationAPI.L(TrainServiceReworkTranslations.DamagedFreightJobTypeKey);
+                    return Loc.T(TrainServiceReworkTranslations.DamagedFreightJobTypeKey);
 
                 case SpecialJobBookletColorKind.RepairEmptyHaul:
-                    return LocalizationAPI.L(TrainServiceReworkTranslations.RepairEmptyHaulJobTypeKey);
+                    return Loc.T(TrainServiceReworkTranslations.RepairEmptyHaulJobTypeKey);
 
                 case SpecialJobBookletColorKind.Decommission:
                 case SpecialJobBookletColorKind.ShuntingOut:
-                    return LocalizationAPI.L(TrainServiceReworkTranslations.DecommissionJobTypeKey);
+                    return Loc.T(TrainServiceReworkTranslations.DecommissionJobTypeKey);
 
                 case SpecialJobBookletColorKind.Overhaul:
                 case SpecialJobBookletColorKind.Maintenance:
-                    return LocalizationAPI.L(TrainServiceReworkTranslations.MaintenanceJobTypeKey);
+                    return Loc.T(TrainServiceReworkTranslations.MaintenanceJobTypeKey);
 
                 case SpecialJobBookletColorKind.Sorting:
-                    return LocalizationAPI.L(TrainServiceReworkTranslations.SortingJobTypeKey);
+                    return Loc.T(TrainServiceReworkTranslations.SortingJobTypeKey);
 
                 default:
                     return string.Empty;
@@ -163,7 +163,7 @@ namespace TrainServiceRework
 
             try
             {
-                jobIdGenerationCars = TrainCar.ExtractTrainCars(jobChainController.carsForJobChain);
+                jobIdGenerationCars = DamagedJobSystem.SafeTrainCars(jobChainController.carsForJobChain);
             }
             catch (Exception ex)
             {
@@ -200,7 +200,7 @@ namespace TrainServiceRework
 
             try
             {
-                trainCars = TrainCar.ExtractTrainCars(jobChainController.carsForJobChain);
+                trainCars = DamagedJobSystem.SafeTrainCars(jobChainController.carsForJobChain);
             }
             catch (Exception ex)
             {
@@ -377,7 +377,7 @@ namespace TrainServiceRework
                     if ((colorKind == SpecialJobBookletColorKind.DamagedFreight || colorKind == SpecialJobBookletColorKind.RepairEmptyHaul) &&
                         frontPage.jobDescription != null)
                     {
-                        string careLine = LocalizationAPI.L(TrainServiceReworkTranslations.DamagedFreightCareKey);
+                        string careLine = Loc.T(TrainServiceReworkTranslations.DamagedFreightCareKey);
 
                         if (!string.IsNullOrEmpty(careLine) && !frontPage.jobDescription.Contains(careLine))
                             frontPage.jobDescription = frontPage.jobDescription + "\n" + careLine;

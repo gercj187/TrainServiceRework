@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+	<!-- Game path: found automatically, see ../Directory.Build.props ($(DvManaged)). -->
 	<!-- IMPORTANT: this DLL must NOT reference MultiplayerAPI.dll – otherwise UMM's GetTypes() fails
 	     when the multiplayer mod is not installed. The MP part lives in TrainServiceRework.Multiplayer.dll. -->
 	<PropertyGroup>
@@ -12,50 +13,63 @@
 	<!-- Derail Valley -->
 	<ItemGroup>
 		<Reference Include="Assembly-CSharp">
-			<HintPath>S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll</HintPath>
+			<HintPath>$(DvManaged)\Assembly-CSharp.dll</HintPath>
+			<Private>false</Private>
 		</Reference>
 		<Reference Include="DV.ThingTypes">
-			<HintPath>S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\DV.ThingTypes.dll</HintPath>
+			<HintPath>$(DvManaged)\DV.ThingTypes.dll</HintPath>
+			<Private>false</Private>
 		</Reference>
 		<Reference Include="DV.Utils">
-			<HintPath>S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\DV.Utils.dll</HintPath>
+			<HintPath>$(DvManaged)\DV.Utils.dll</HintPath>
+			<Private>false</Private>
 		</Reference>
 		<Reference Include="WorldStreamer">
-			<HintPath>S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\WorldStreamer.dll</HintPath>
+			<HintPath>$(DvManaged)\WorldStreamer.dll</HintPath>
+			<Private>false</Private>
 		</Reference>
 		<Reference Include="DV.Common">
-			<HintPath>S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\DV.Common.dll</HintPath>
+			<HintPath>$(DvManaged)\DV.Common.dll</HintPath>
+			<Private>false</Private>
 		</Reference>
 		<Reference Include="DV.WeatherSystem">
-			<HintPath>S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\DV.WeatherSystem.dll</HintPath>
+			<HintPath>$(DvManaged)\DV.WeatherSystem.dll</HintPath>
+			<Private>false</Private>
 		</Reference>
 		<Reference Include="DV.Inventory">
-			<HintPath>S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\DV.Inventory.dll</HintPath>
+			<HintPath>$(DvManaged)\DV.Inventory.dll</HintPath>
+			<Private>false</Private>
 		</Reference>
 		<Reference Include="DV.PointSet">
-			<HintPath>S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\DV.PointSet.dll</HintPath>
+			<HintPath>$(DvManaged)\DV.PointSet.dll</HintPath>
+			<Private>false</Private>
 		</Reference>
 		<Reference Include="DV.RailTrack">
-			<HintPath>S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\DV.RailTrack.dll</HintPath>
+			<HintPath>$(DvManaged)\DV.RailTrack.dll</HintPath>
+			<Private>false</Private>
 		</Reference>
 		<Reference Include="DV.UserManagement">
-			<HintPath>S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\DV.UserManagement.dll</HintPath>
+			<HintPath>$(DvManaged)\DV.UserManagement.dll</HintPath>
+			<Private>false</Private>
 		</Reference>
 		<Reference Include="Newtonsoft.Json">
-			<HintPath>S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Newtonsoft.Json.dll</HintPath>
+			<HintPath>$(DvManaged)\Newtonsoft.Json.dll</HintPath>
+			<Private>false</Private>
 		</Reference>
 		<Reference Include="DV.UIFramework">
-			<HintPath>S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\DV.UIFramework.dll</HintPath>
+			<HintPath>$(DvManaged)\DV.UIFramework.dll</HintPath>
+			<Private>false</Private>
 		</Reference>
 		<Reference Include="DV.Localization">
-			<HintPath>S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\DV.Localization.dll</HintPath>
+			<HintPath>$(DvManaged)\DV.Localization.dll</HintPath>
+			<Private>false</Private>
 		</Reference>
 	</ItemGroup>
 	
 	<!-- Translations: native via the game's I2 Localization (no DVLangHelper) -->
 	<ItemGroup>
 		<Reference Include="I2.Localization">
-			<HintPath>S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\I2.Localization.dll</HintPath>
+			<HintPath>$(DvManaged)\I2.Localization.dll</HintPath>
 			<Private>false</Private>
 		</Reference>
 	</ItemGroup>
@@ -63,31 +77,40 @@
 	<!-- Unity -->
 	<ItemGroup>
 		<Reference Include="Unity.TextMeshPro">
-			<HintPath>S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Unity.TextMeshPro.dll</HintPath>
+			<HintPath>$(DvManaged)\Unity.TextMeshPro.dll</HintPath>
+			<Private>false</Private>
 		</Reference>
 		<Reference Include="UnityEngine.UI">
-			<HintPath>S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\UnityEngine.UI.dll</HintPath>
+			<HintPath>$(DvManaged)\UnityEngine.UI.dll</HintPath>
+			<Private>false</Private>
 		</Reference>
 		<Reference Include="UnityEngine">
-			<HintPath>S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\UnityEngine.dll</HintPath>
+			<HintPath>$(DvManaged)\UnityEngine.dll</HintPath>
+			<Private>false</Private>
 		</Reference>
 		<Reference Include="UnityEngine.CoreModule">
-			<HintPath>S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\UnityEngine.CoreModule.dll</HintPath>
+			<HintPath>$(DvManaged)\UnityEngine.CoreModule.dll</HintPath>
+			<Private>false</Private>
 		</Reference>
 		<Reference Include="UnityEngine.PhysicsModule">
-			<HintPath>S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\UnityEngine.PhysicsModule.dll</HintPath>
+			<HintPath>$(DvManaged)\UnityEngine.PhysicsModule.dll</HintPath>
+			<Private>false</Private>
 		</Reference>
 		<Reference Include="UnityEngine.AudioModule">
-			<HintPath>S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\UnityEngine.AudioModule.dll</HintPath>
+			<HintPath>$(DvManaged)\UnityEngine.AudioModule.dll</HintPath>
+			<Private>false</Private>
 		</Reference>
 		<Reference Include="DV.LayeredAudio">
-			<HintPath>S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\DV.LayeredAudio.dll</HintPath>
+			<HintPath>$(DvManaged)\DV.LayeredAudio.dll</HintPath>
+			<Private>false</Private>
 		</Reference>
 		<Reference Include="UnityEngine.TextRenderingModule">
-			<HintPath>S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\UnityEngine.TextRenderingModule.dll</HintPath>
+			<HintPath>$(DvManaged)\UnityEngine.TextRenderingModule.dll</HintPath>
+			<Private>false</Private>
 		</Reference>
 		<Reference Include="UnityEngine.IMGUIModule">
-			<HintPath>S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\UnityEngine.IMGUIModule.dll</HintPath>
+			<HintPath>$(DvManaged)\UnityEngine.IMGUIModule.dll</HintPath>
+			<Private>false</Private>
 		</Reference>
 	</ItemGroup>
 
@@ -103,9 +126,7 @@
 	</ItemGroup>
 
 	<Target Name="PostBuild" AfterTargets="PostBuildEvent">
-		<!-- Copy to build folder -->
+		<!-- Copy to build folder (packaging only via build.ps1 / update.ps1) -->
 		<Copy SourceFiles="$(TargetPath)" DestinationFolder="../build/"/>
-
-		<!-- packaging runs after TrainServiceRework.Multiplayer is built (see its .csproj) -->
 	</Target>
 </Project>

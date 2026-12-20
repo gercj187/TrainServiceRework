@@ -91,6 +91,9 @@ namespace TrainServiceRework
             {
                 // damage fees: free units used up / open fee reduced by the repaired units
                 RepairFees.OnBodyRepaired(car, before, car.CarDamage.EffectiveHealthPercentage100Notation);
+
+                // maintenance jobs: the repaired state changes only here (no polling)
+                DamagedJobSystem.NotifyRepaired(car);
             }
             catch (Exception ex)
             {

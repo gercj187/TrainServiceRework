@@ -62,6 +62,11 @@ namespace TrainServiceRework
         private const float DamageSettleDelay = 10f;
         private const float PendingCheckInterval = 1f;
         private const float FallbackScanInterval = 900f;
+        // special vehicles (crane, crew vehicles …): own scan, also WITH PersistentJobsRework – PJRework never hands
+        // player-spawned / unique cars to TSR, so without this pass the crane would never get a repair job
+        private const float SpecialScanInterval = 120f;
+        // special vehicles outside the yard tracks (e.g. parking track): nearest station within this distance
+        private const float SpecialStationDistance = 1000f;
         private const float RetryCooldown = 300f;
         private const int MaxChainsPerScan = 3;
         private const float RepairedCondition = 99.5f;
@@ -128,6 +133,10 @@ namespace TrainServiceRework
 
         public static void NotifyDamaged(TrainCar? car)
         {
+            // repaired state of maintenance jobs: read again when it is asked for next time
+            if (car?.ID != null)
+                repairedState.Remove(car.ID);
+
             if (car == null || !Enabled || !IsAuthority)
                 return;
 
@@ -200,6 +209,24 @@ namespace TrainServiceRework
                 }
             }
 
+            // special vehicles: always an own pass (with and without PersistentJobsRework)
+            if (now >= nextSpecialScan)
+            {
+                nextSpecialScan = now + SpecialScanInterval;
+
+                if (WorldReady())
+                {
+                    try
+                    {
+                        FallbackScan(true);
+                    }
+                    catch (Exception ex)
+                    {
+                        Main.LogWarning("DAMAGED JOBS -> special vehicle scan failed: " + ex);
+                    }
+                }
+            }
+
             // without PersistentJobsRework: own (rare) pass for jobless damaged cars
             if (now >= nextFallbackScan)
             {
@@ -209,7 +236,7 @@ namespace TrainServiceRework
                 {
                     try
                     {
-                        FallbackScan();
+                        FallbackScan(false);
                     }
                     catch (Exception ex)
                     {
@@ -296,7 +323,7 @@ namespace TrainServiceRework
             // replace it: per track the cars of the old job are standing on
             booked.Clear();
             Dictionary<Track, StationController> trackToStation = TrackStations();
-            List<TrainCar> cars = OrderByConsist(TrainCar.ExtractTrainCars(logicCars).Where(c => c != null).ToList());
+            List<TrainCar> cars = OrderByConsist(DamagedJobSystem.SafeTrainCars(logicCars).Where(c => c != null).ToList());
 
             foreach (IGrouping<Track?, TrainCar> byTrack in cars.GroupBy(c => c.logicCar?.CurrentTrack))
             {
@@ -389,6 +416,13 @@ namespace TrainServiceRework
             {
                 retryAfter[key] = Time.unscaledTime + RetryCooldown;
                 Main.Log($"DAMAGED JOBS -> {place}: {group.Cars.Count} car(s) -> no job ({result})");
+
+                // special vehicles: a chain that can't be finalized is not tried again until the game is restarted
+                if (result.IndexOf("finaliz", StringComparison.OrdinalIgnoreCase) >= 0 && group.Cars.Any(IsSpecialVehicle) &&
+                    specialBlocked.Add(key))
+                {
+                    Main.LogWarning($"DAMAGED JOBS -> {place}: special vehicle job could not be created – not tried again until restart");
+                }
             }
 
             return ok;
@@ -442,14 +476,26 @@ namespace TrainServiceRework
         // =====================================================
         // FALLBACK WITHOUT PERSISTENTJOBSREWORK (every 15 min)
         // =====================================================
-        private static void FallbackScan()
+        private static float nextSpecialScan;
+        private static readonly HashSet<string> specialBlocked = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <param name="specialOnly">true = only trainsets with a damaged special vehicle (crane, crew vehicles …)</param>
+        private static void FallbackScan(bool specialOnly)
         {
             booked.Clear();
 
             if (retryAfter.Count > 500)
                 retryAfter.Clear();
 
-            List<CarGroup> groups = CollectDamagedGroups(TrackStations());
+            List<CarGroup> groups = CollectDamagedGroups(TrackStations(), specialOnly);
+
+            if (specialOnly)
+            {
+                groups.RemoveAll(g => specialBlocked.Contains(g.Key));
+
+                if (groups.Count > 0)
+                    Main.Log($"DAMAGED JOBS -> special vehicle scan: {groups.Count} group(s) with damaged special vehicles");
+            }
             int created = 0;
 
             foreach (CarGroup group in groups)
@@ -584,7 +630,7 @@ namespace TrainServiceRework
 
             foreach (Job job in transfers)
             {
-                List<TrainCar> cars = TrainCar.ExtractTrainCars(JobCars(job)).Where(c => c != null && c.logicCar != null).ToList();
+                List<TrainCar> cars = DamagedJobSystem.SafeTrainCars(JobCars(job)).Where(c => c != null && c.logicCar != null).ToList();
 
                 if (cars.Count == 0 || !cars.Any(IsDamaged))
                     continue;
@@ -593,7 +639,7 @@ namespace TrainServiceRework
                 bool usable = cars.All(c =>
                     c.logicCar.CurrentTrack != null && !c.derailed && Mathf.Abs(c.GetForwardSpeed()) <= 0.3f &&
                     trackToStation.TryGetValue(c.logicCar.CurrentTrack, out StationController at) && at == station &&
-                    (c.trainset == null || c.trainset.cars == null || !c.trainset.cars.Any(m => m != null && IsProtected(m))));
+                    (c.trainset == null || c.trainset.cars == null || !c.trainset.cars.Any(m => m != null && IsProtected(m, c.trainset.cars))));
 
                 if (!usable)
                     continue;
@@ -770,7 +816,7 @@ namespace TrainServiceRework
 
             List<TrainCar> ordered = byTrack.SelectMany(g => g).ToList();
             List<CargoType> cargo = ordered.Where(IsLoaded).Select(c => c.logicCar.CurrentCargoTypeInCar).ToList();
-            float wage = JobPaymentCalculator.CalculateJobPayment(JobType.ShuntingLoad, 500f, PaymentData(ordered, cargo));
+            float wage = JobPaymentCalculator.CalculateJobPayment(JobType.ShuntingLoad, 500f, PaymentData(ordered, cargo)) * SpecialPayFactor(ordered);
 
             // vanilla rule for shunting jobs: bonus time per pick-up track
             float time = JobPaymentCalculator.CalculateShuntingBonusTimeLimit(pickups.Count, false);
@@ -858,7 +904,7 @@ namespace TrainServiceRework
             JobsManager jobs = JobsManager.Instance;
             Dictionary<Track, StationController> trackToStation = TrackStations();
 
-            List<TrainCar> all = OrderByConsist(TrainCar.ExtractTrainCars(cars)
+            List<TrainCar> all = OrderByConsist(DamagedJobSystem.SafeTrainCars(cars)
                 .Where(c => c != null && c.logicCar != null)
                 .Where(c =>
                 {
@@ -1027,6 +1073,10 @@ namespace TrainServiceRework
                 if (car == null || car.ID == null || softDamaged.Contains(car.ID))
                     continue;
 
+                // special vehicles (crane, crew vehicles …) only by the hard threshold – they are the player's tools
+                if (IsSpecialVehicle(car))
+                    continue;
+
                 float condition = Condition(car);
 
                 if (condition < Threshold || condition >= SoftThreshold)
@@ -1071,7 +1121,7 @@ namespace TrainServiceRework
                 if (cars == null || cars.Count == 0)
                     continue;
 
-                List<TrainCar> trainCars = TrainCar.ExtractTrainCars(cars);
+                List<TrainCar> trainCars = DamagedJobSystem.SafeTrainCars(cars);
                 int damaged = trainCars.Count(IsDamaged);
 
                 if (damaged == 0 || damaged == trainCars.Count)
@@ -1110,7 +1160,7 @@ namespace TrainServiceRework
             public string Key => string.Join(",", Cars.Select(c => c.CarGUID));
         }
 
-        private static List<CarGroup> CollectDamagedGroups(Dictionary<Track, StationController> trackToStation)
+        private static List<CarGroup> CollectDamagedGroups(Dictionary<Track, StationController> trackToStation, bool specialOnly = false)
         {
             List<CarGroup> result = new List<CarGroup>();
             HashSet<TrainCar> seen = new HashSet<TrainCar>();
@@ -1133,7 +1183,7 @@ namespace TrainServiceRework
                 }
 
                 // same exclusions as PersistentJobsRework: trainsets with loco/tender/caboose, derailed, moving
-                if (set.cars.Any(c => c == null || IsProtected(c)))
+                if (set.cars.Any(c => c == null || IsProtected(c, set.cars)))
                     continue;
 
                 if (set.cars.Any(c => c.derailed))
@@ -1142,8 +1192,15 @@ namespace TrainServiceRework
                 if (set.cars.Any(c => Mathf.Abs(c.GetForwardSpeed()) > 0.3f))
                     continue;
 
-                // jobless cars get a new job now: first threshold (chance)
-                RollSoftDamage(set.cars.Where(c => c.logicCar != null && jobs.GetJobOfCar(c.logicCar, false) == null));
+                // damaged special vehicle in this trainset (crane, crew vehicle …)
+                bool special = set.cars.Any(c => IsSpecialVehicle(c) && IsDamaged(c));
+
+                if (specialOnly && !special)
+                    continue;
+
+                // jobless cars get a new job now: first threshold (chance) – PJRework does this itself
+                if (!specialOnly)
+                    RollSoftDamage(set.cars.Where(c => c.logicCar != null && !c.playerSpawnedCar && jobs.GetJobOfCar(c.logicCar, false) == null));
 
                 if (!set.cars.Any(IsDamaged))
                     continue;
@@ -1155,7 +1212,16 @@ namespace TrainServiceRework
                     Track? track = c.logicCar?.CurrentTrack;
                     bool jobless = c.logicCar != null && jobs.GetJobOfCar(c.logicCar, false) == null;
 
-                    if (!jobless || c.playerSpawnedCar || track == null || !trackToStation.TryGetValue(track, out StationController station))
+                    // player-spawned cars only when they are damaged themselves (special vehicles, e.g. the crane)
+                    bool skip = !jobless || (c.playerSpawnedCar && !IsDamaged(c) && !CranePartnerDamaged(c, set.cars)) || track == null;
+                    StationController? station = null;
+
+                    // special vehicles often stand outside the yard tracks (parking track, crane delivery track):
+                    // then the nearest station takes them
+                    if (!skip && track != null && !trackToStation.TryGetValue(track, out station))
+                        station = special ? NearestStation(c) : null;
+
+                    if (skip || track == null || station == null)
                     {
                         current = null;
                         continue;
@@ -1176,17 +1242,118 @@ namespace TrainServiceRework
             return result;
         }
 
-        private static bool IsProtected(TrainCar car)
+        private static StationController? NearestStation(TrainCar car)
+        {
+            StationController? best = null;
+            float bestSqr = SpecialStationDistance * SpecialStationDistance;
+            Vector3 position = car.transform.position;
+
+            foreach (StationController station in StationController.allStations)
+            {
+                if (station == null || station.logicStation?.yard == null)
+                    continue;
+
+                float sqr = (station.transform.position - position).sqrMagnitude;
+
+                if (sqr < bestSqr)
+                {
+                    bestSqr = sqr;
+                    best = station;
+                }
+            }
+
+            return best;
+        }
+
+        private static bool IsProtected(TrainCar car, IList<TrainCar>? trainset = null)
         {
             if (car.IsLoco || CarRepairHelper.IsLocomotiveOrTender(car))
                 return true;
 
             string name = car.name ?? string.Empty;
 
-            return name.StartsWith("Loco", StringComparison.OrdinalIgnoreCase)
-                   || name.IndexOf("Tender", StringComparison.OrdinalIgnoreCase) >= 0
-                   || name.IndexOf("Caboose", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (name.StartsWith("Loco", StringComparison.OrdinalIgnoreCase) || name.IndexOf("Tender", StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+
+            // special vehicles (caboose, crane, crew vehicles, player-spawned / mod cars) are the player's equipment:
+            // a trainset with such a vehicle stays untouched – unless the vehicle itself is damaged, then it gets
+            // its repair jobs (transfer to a workshop + maintenance) like any other car
+            if (IsSpecialVehicle(car))
+                return !IsDamaged(car) && !CranePartnerDamaged(car, trainset);
+
+            return false;
         }
+
+        // ---------------- BreakdownCrane (CruzersCustomCars): crane + crane flat car ----------------
+        // The crane (livery "Crane") only works coupled to its flat car (livery "CraneFlat"). Both are work-train
+        // vehicles of the CCL mod and stay one unit: when one of them is damaged, both travel to the workshop.
+
+        public const string CraneLiveryId = "Crane";
+        public const string CraneFlatLiveryId = "CraneFlat";
+
+        public static bool IsCraneUnit(TrainCar? car)
+        {
+            string? id = car?.carLivery?.id;
+            return id != null && (string.Equals(id, CraneLiveryId, StringComparison.OrdinalIgnoreCase) ||
+                                  string.Equals(id, CraneFlatLiveryId, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>true if the car belongs to the crane unit and the other part of it (same trainset) is damaged.</summary>
+        private static bool CranePartnerDamaged(TrainCar car, IEnumerable<TrainCar>? cars)
+        {
+            if (cars == null || !IsCraneUnit(car))
+                return false;
+
+            foreach (TrainCar other in cars)
+            {
+                if (other != null && other != car && IsCraneUnit(other) && IsDamaged(other))
+                    return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Wagon outside the normal job pool: caboose / crew vehicle, crane (BreakdownCrane), owned or player-spawned
+        /// car, or a mod car that is no regular freight car. Locomotives and tenders are never special vehicles.
+        /// </summary>
+        public static bool IsSpecialVehicle(TrainCar? car)
+        {
+            if (car == null || car.IsLoco || CarRepairHelper.IsLocomotiveOrTender(car))
+                return false;
+
+            if (car.playerSpawnedCar || car.uniqueCar)
+                return true;
+
+            try
+            {
+                if (car.IsCaboose)
+                    return true;
+            }
+            catch
+            {
+                // no caboose info
+            }
+
+            if (car.carLivery == null)
+                return true;
+
+            if (IsCraneUnit(car))
+                return true;
+
+            try
+            {
+                return !CarTypes.IsRegularCar(car.carLivery);
+            }
+            catch
+            {
+                return true;
+            }
+        }
+
+        /// <summary>Payment factor of jobs with special vehicles (setting, host decides in multiplayer).</summary>
+        public static float SpecialPayFactor(IEnumerable<TrainCar> cars) =>
+            cars.Any(IsSpecialVehicle) ? Mathf.Clamp(ImmersiveServiceSystem.Config.SpecialVehiclePayFactor, 2f, 5f) : 1f;
 
         // =====================================================
         // DECISION
@@ -1195,6 +1362,14 @@ namespace TrainServiceRework
         {
             List<TrainCar> damaged = group.Cars.Where(IsDamaged).ToList();
             List<TrainCar> healthy = group.Cars.Where(c => !IsDamaged(c)).ToList();
+
+            // crane unit: the healthy part travels with the damaged one (the crane only works with its flat car)
+            foreach (TrainCar partner in healthy.Where(c => CranePartnerDamaged(c, group.Cars)).ToList())
+            {
+                healthy.Remove(partner);
+                damaged.Add(partner);
+            }
+
             bool allLoaded = group.Cars.All(IsLoaded);
 
             // loaded cars whose cargo is accepted here: unload first, then split (damaged separated)
@@ -1325,7 +1500,7 @@ namespace TrainServiceRework
             }
 
             List<CargoType> cargo = group.Cars.Where(IsLoaded).Select(c => c.logicCar.CurrentCargoTypeInCar).ToList();
-            float wage = JobPaymentCalculator.CalculateJobPayment(JobType.ShuntingUnload, 500f, PaymentData(group.Cars, cargo));
+            float wage = JobPaymentCalculator.CalculateJobPayment(JobType.ShuntingUnload, 500f, PaymentData(group.Cars, cargo)) * SpecialPayFactor(group.Cars);
             // pick-ups = groups of damaged cars that don't stand together (+ bringing the rest of the train back)
             float time = JobPaymentCalculator.CalculateShuntingBonusTimeLimit(DamagedRuns(group.Cars) + 1, false);
 
@@ -1583,7 +1758,7 @@ namespace TrainServiceRework
 
         /// <summary>Shunting effort of a maintenance job (like a vanilla shunting job with these cars).</summary>
         public static float MaintenanceShuntingWage(List<TrainCar> cars) =>
-            JobPaymentCalculator.CalculateJobPayment(JobType.ShuntingUnload, 500f, PaymentData(cars, new List<CargoType>()));
+            JobPaymentCalculator.CalculateJobPayment(JobType.ShuntingUnload, 500f, PaymentData(cars, new List<CargoType>())) * SpecialPayFactor(cars);
 
         /// <summary>
         /// A fee was paid for cars of a not finished maintenance job: the repair of these units is free now, so the
@@ -1600,7 +1775,7 @@ namespace TrainServiceRework
             try
             {
                 float current = job.GetBasePaymentForTheJob();
-                float floor = Mathf.Max(MinimumOverhaulWage, MaintenanceShuntingWage(TrainCar.ExtractTrainCars(JobCars(job)).Where(c => c != null).ToList()));
+                float floor = Mathf.Max(MinimumOverhaulWage, MaintenanceShuntingWage(DamagedJobSystem.SafeTrainCars(JobCars(job)).Where(c => c != null).ToList()));
                 float wage = Mathf.Max(floor, current - amount);
 
                 if (Mathf.Abs(wage - current) < 0.5f)
@@ -1671,7 +1846,7 @@ namespace TrainServiceRework
                 // fallback price
             }
 
-            if (car.carLivery != null && string.Equals(car.carLivery.id, "Crane", StringComparison.OrdinalIgnoreCase))
+            if (car.carLivery != null && string.Equals(car.carLivery.id, CraneLiveryId, StringComparison.OrdinalIgnoreCase))
                 pricePerUnit = 850f;
 
             return missing * pricePerUnit;
@@ -1691,8 +1866,6 @@ namespace TrainServiceRework
         // =====================================================
         // INSTANDSETZUNG GATE (TransportTask can't finish before the cars are repaired)
         // =====================================================
-        private static readonly Dictionary<TransportTask, float> gateCheckTime = new Dictionary<TransportTask, float>();
-        private static readonly Dictionary<TransportTask, bool> gateResult = new Dictionary<TransportTask, bool>();
 
         /// <summary>Instandsetzung needs the general license "Manual Service" (checked when taking the job).</summary>
         public static bool HasManualService()
@@ -1720,12 +1893,12 @@ namespace TrainServiceRework
 
         /// <summary>IDs of all cars of a job.</summary>
         public static List<string> JobCarIds(Job job) =>
-            TrainCar.ExtractTrainCars(JobCars(job)).Where(c => c != null).Select(c => c.ID).ToList();
+            DamagedJobSystem.SafeTrainCars(JobCars(job)).Where(c => c != null).Select(c => c.ID).ToList();
 
         /// <summary>All cars of the job repaired (checked live, used when the job is validated).</summary>
         public static bool JobCarsRepaired(Job job)
         {
-            foreach (TrainCar car in TrainCar.ExtractTrainCars(JobCars(job)))
+            foreach (TrainCar car in DamagedJobSystem.SafeTrainCars(JobCars(job)))
             {
                 if (car != null && Condition(car) < RepairedCondition)
                     return false;
@@ -1734,38 +1907,101 @@ namespace TrainServiceRework
             return true;
         }
 
-        /// <summary>true = all cars of the task are repaired (checked at most twice per second).</summary>
-        public static bool CarsRepaired(TransportTask task)
+        // ---------------- logic car -> train car (safe) ----------------
+        // TrainCar.ExtractTrainCars returns null and writes an error with a full stack trace into the log as soon as
+        // ONE car of the list has no train car any more (deleted, despawned, not yet spawned on a multiplayer client).
+        // Called on every task update this flooded the log (hundreds of errors + NullReferenceExceptions).
+        // This version skips such cars, never returns null and logs nothing.
+
+        private static readonly Dictionary<Car, TrainCar> trainCarOf = new Dictionary<Car, TrainCar>();
+        private static int trainCarOfFrame = -1;
+
+        public static List<TrainCar> SafeTrainCars(IEnumerable<Car>? cars)
         {
-            float now = Time.unscaledTime;
+            List<TrainCar> result = new List<TrainCar>();
 
-            if (gateCheckTime.TryGetValue(task, out float last) && now - last < 0.5f && gateResult.TryGetValue(task, out bool cached))
-                return cached;
+            if (cars == null)
+                return result;
 
-            bool repaired = true;
-            List<Car>? cars = transportCarsField?.GetValue(task) as List<Car>;
-
-            if (cars != null)
+            if (trainCarOfFrame != Time.frameCount)
             {
-                foreach (TrainCar car in TrainCar.ExtractTrainCars(cars))
+                trainCarOfFrame = Time.frameCount;
+                trainCarOf.Clear();
+
+                if (CarSpawner.Instance != null && CarSpawner.Instance.AllCars != null)
                 {
-                    if (Condition(car) < RepairedCondition)
+                    foreach (TrainCar trainCar in CarSpawner.Instance.AllCars)
                     {
-                        repaired = false;
-                        break;
+                        if (trainCar != null && trainCar.logicCar != null)
+                            trainCarOf[trainCar.logicCar] = trainCar;
                     }
                 }
             }
 
-            if (gateCheckTime.Count > 200)
+            foreach (Car car in cars)
             {
-                gateCheckTime.Clear();
-                gateResult.Clear();
+                if (car != null && trainCarOf.TryGetValue(car, out TrainCar trainCar) && trainCar != null)
+                    result.Add(trainCar);
             }
 
-            gateCheckTime[task] = now;
-            gateResult[task] = repaired;
-            return repaired;
+            return result;
+        }
+
+        // ---------------- repaired state (event driven) ----------------
+        // Nothing is checked while a maintenance job just exists. The state of a car changes only on two events:
+        //  • repaired  – the pit stop repairs the body (FakeCarPitStopParameters → NotifyRepaired)
+        //  • damaged   – the car takes damage (CarDamageModel → NotifyDamaged)
+        // A car is read once when it is asked for the first time (job loaded / accepted), after that only the events.
+        private static readonly Dictionary<string, bool> repairedState = new Dictionary<string, bool>(StringComparer.Ordinal);
+
+        /// <summary>The pit stop has just repaired the body of this car (called while repairing).</summary>
+        public static void NotifyRepaired(TrainCar? car)
+        {
+            if (car?.ID != null)
+                repairedState[car.ID] = Condition(car) >= RepairedCondition;
+        }
+
+        /// <summary>true = all cars of the task are repaired.</summary>
+        public static bool CarsRepaired(TransportTask task)
+        {
+            if (!(transportCarsField?.GetValue(task) is List<Car> cars))
+                return true;
+
+            List<Car>? unknown = null;
+
+            foreach (Car car in cars)
+            {
+                if (car?.ID == null)
+                    continue;
+
+                if (repairedState.TryGetValue(car.ID, out bool repaired))
+                {
+                    if (!repaired)
+                        return false;
+                }
+                else
+                {
+                    (unknown ??= new List<Car>()).Add(car);
+                }
+            }
+
+            if (unknown == null)
+                return true;
+
+            // first question for these cars: read the condition once (a car missing in the world is skipped)
+            bool all = true;
+
+            foreach (TrainCar trainCar in SafeTrainCars(unknown))
+            {
+                bool repaired = Condition(trainCar) >= RepairedCondition;
+
+                if (trainCar.ID != null)
+                    repairedState[trainCar.ID] = repaired;
+
+                all &= repaired;
+            }
+
+            return all;
         }
 
         // =====================================================
@@ -1798,7 +2034,25 @@ namespace TrainServiceRework
             }
             catch (Exception ex)
             {
-                Main.LogWarning("DAMAGED JOBS -> finalizing chain failed: " + ex.Message);
+                // full exception (stack trace) – once per chain, needed to find the cause
+                Main.LogWarning("DAMAGED JOBS -> finalizing chain failed: " + ex);
+
+                // the job may already exist (booklet at the station) although the chain is broken: remove it,
+                // otherwise a new booklet appears with every scan
+                try
+                {
+                    Job? orphan = chain.currentJobInChain;
+
+                    if (orphan != null && DamagedJobTrash.Expire(orphan))
+                    {
+                        Main.Log($"DAMAGED JOBS -> broken job {orphan.ID} removed");
+                        work.Enqueue(DamagedJobTrash.RemoveOrphanedOverviews);
+                    }
+                }
+                catch (Exception cleanup)
+                {
+                    Main.LogWarning("DAMAGED JOBS -> removing the broken job failed: " + cleanup.Message);
+                }
 
                 try
                 {
@@ -1847,7 +2101,7 @@ namespace TrainServiceRework
             List<CargoType> cargoPerCar = cars.Select(c => c.logicCar.CurrentCargoTypeInCar).ToList();
             float distance = JobPaymentCalculator.GetDistanceBetweenStations(from, to);
             float time = JobPaymentCalculator.CalculateHaulBonusTimeLimit(distance, false) * timeFactor;
-            float wage = JobPaymentCalculator.CalculateJobPayment(JobType.Transport, distance, PaymentData(cars, cargoPerCar)) * payFactor;
+            float wage = JobPaymentCalculator.CalculateJobPayment(JobType.Transport, distance, PaymentData(cars, cargoPerCar)) * payFactor * SpecialPayFactor(cars);
 
             StaticTransportJobDefinition definition = chain.jobChainGO.AddComponent<StaticTransportJobDefinition>();
             definition.PopulateBaseJobDefinition(from.logicStation, time, wage,
@@ -1868,7 +2122,7 @@ namespace TrainServiceRework
         {
             float distance = JobPaymentCalculator.GetDistanceBetweenStations(from, to);
             float time = JobPaymentCalculator.CalculateHaulBonusTimeLimit(distance, false) * timeFactor;
-            float wage = JobPaymentCalculator.CalculateJobPayment(JobType.EmptyHaul, distance, PaymentData(cars, new List<CargoType>())) * payFactor;
+            float wage = JobPaymentCalculator.CalculateJobPayment(JobType.EmptyHaul, distance, PaymentData(cars, new List<CargoType>())) * payFactor * SpecialPayFactor(cars);
 
             StaticEmptyHaulJobDefinition definition = chain.jobChainGO.AddComponent<StaticEmptyHaulJobDefinition>();
             definition.PopulateBaseJobDefinition(from.logicStation, time, wage,
@@ -1887,7 +2141,7 @@ namespace TrainServiceRework
         {
             List<CargoType> cargoPerCar = cars.Select(c => c.logicCar.CurrentCargoTypeInCar).ToList();
             float time = JobPaymentCalculator.CalculateShuntingBonusTimeLimit(destinations.Count, false) * timeFactor;
-            float wage = JobPaymentCalculator.CalculateJobPayment(JobType.ShuntingUnload, 500f, PaymentData(cars, cargoPerCar)) * payFactor;
+            float wage = JobPaymentCalculator.CalculateJobPayment(JobType.ShuntingUnload, 500f, PaymentData(cars, cargoPerCar)) * payFactor * SpecialPayFactor(cars);
 
             StaticShuntingUnloadJobDefinition definition = chain.jobChainGO.AddComponent<StaticShuntingUnloadJobDefinition>();
             definition.PopulateBaseJobDefinition(to.logicStation, time, wage,
@@ -2391,7 +2645,8 @@ namespace TrainServiceRework
     // =========================================================
     public static class DamagedJobsPersistentJobsCompat
     {
-        private const string ModId = "PersistentJobsRework";
+        // the mod was renamed: PersistentJobsRework → PersistentCars (both are supported)
+        private static readonly string[] ModIds = { "PersistentCars", "PersistentJobsRework" };
         private const string CircleHaulsId = "CircleHauls";
 
         private static bool patched;
@@ -2419,7 +2674,18 @@ namespace TrainServiceRework
 
         private static void PatchPersistentJobs(Harmony harmony)
         {
-            UnityModManager.ModEntry mod = UnityModManager.FindMod(ModId);
+            UnityModManager.ModEntry? mod = null;
+
+            foreach (string id in ModIds)
+            {
+                UnityModManager.ModEntry? candidate = UnityModManager.FindMod(id);
+
+                if (candidate != null && candidate.Enabled && candidate.Assembly != null)
+                {
+                    mod = candidate;
+                    break;
+                }
+            }
 
             if (mod == null || !mod.Enabled || mod.Assembly == null)
                 return;
@@ -2429,7 +2695,7 @@ namespace TrainServiceRework
                 Assembly assembly = mod.Assembly;
                 int count = 0;
 
-                Type? refill = assembly.GetType("PersistentJobsRework.JobRefill");
+                Type? refill = PjType(assembly, "JobRefill");
 
                 if (refill != null)
                 {
@@ -2452,7 +2718,7 @@ namespace TrainServiceRework
                     Active = count > 0;
                 }
 
-                Type? lhRedirect = assembly.GetType("PersistentJobsRework.LhRedirect");
+                Type? lhRedirect = PjType(assembly, "LhRedirect");
                 MethodInfo? redirect = lhRedirect != null ? AccessTools.Method(lhRedirect, "Redirect") : null;
 
                 if (redirect != null)
@@ -2461,7 +2727,7 @@ namespace TrainServiceRework
                     count++;
                 }
 
-                Type? alternatives = assembly.GetType("PersistentJobsRework.AlternativeTracks");
+                Type? alternatives = PjType(assembly, "AlternativeTracks");
                 MethodInfo? allowed = alternatives != null ? AccessTools.Method(alternatives, "IsAllowedAlternative") : null;
 
                 if (allowed != null)
@@ -2470,7 +2736,7 @@ namespace TrainServiceRework
                     count++;
                 }
 
-                Type? trackAssignment = assembly.GetType("PersistentJobsRework.TrackAssignment");
+                Type? trackAssignment = PjType(assembly, "TrackAssignment");
                 MethodInfo? assign = trackAssignment != null ? AccessTools.Method(trackAssignment, "Assign") : null;
 
                 if (assign != null)
@@ -2479,13 +2745,17 @@ namespace TrainServiceRework
                     count++;
                 }
 
-                Main.Log($"DAMAGED JOBS -> PersistentJobsRework compatibility active ({count} hook(s))");
+                Main.Log($"DAMAGED JOBS -> {mod.Info.Id} compatibility active ({count} hook(s))");
             }
             catch (Exception ex)
             {
                 Main.LogWarning("DAMAGED JOBS -> PersistentJobsRework compatibility failed: " + ex.Message);
             }
         }
+
+        /// <summary>Type of PersistentCars (new namespace) or PersistentJobsRework (old namespace).</summary>
+        private static Type? PjType(Assembly assembly, string name) =>
+            assembly.GetType("PersistentCars." + name) ?? assembly.GetType("PersistentJobsRework." + name);
 
         private static void PatchCircleHauls(Harmony harmony)
         {
@@ -2668,7 +2938,7 @@ namespace TrainServiceRework
                     return false;
 
                 List<Car>? cars = chain.carsForJobChain;
-                return cars == null || !TrainCar.ExtractTrainCars(cars).Any(DamagedJobSystem.IsDamaged);
+                return cars == null || !DamagedJobSystem.SafeTrainCars(cars).Any(DamagedJobSystem.IsDamaged);
             }
             catch
             {
@@ -2685,11 +2955,73 @@ namespace TrainServiceRework
                     return true;
 
                 List<Car> cars = load.carsPerStartingTrack.Where(t => t?.cars != null).SelectMany(t => t.cars).ToList();
-                return !TrainCar.ExtractTrainCars(cars).Any(DamagedJobSystem.IsDamaged);
+                return !DamagedJobSystem.SafeTrainCars(cars).Any(DamagedJobSystem.IsDamaged);
             }
             catch
             {
                 return true;
+            }
+        }
+    }
+}
+
+namespace TrainServiceRework
+{
+    /// <summary>
+    /// Vanilla registers every new job with its cars for the insurance / debt tracking
+    /// (JobDebtController.RegisterGeneratedJob, called from JobChainController.OnJobGenerated). For special vehicles
+    /// from mods (BreakdownCrane, crew vehicles of CCL) the debt tracker throws a NullReferenceException
+    /// (JobDebtTracker.GetCurrentTotalPriceOfDebt). OnJobGenerated then stops halfway: the booklet exists, but the
+    /// job is not linked to its cars – no job ID on the car plates, the pit stop shows "NO JOB", and with every scan a
+    /// new booklet appeared. Special vehicles are therefore left out of the debt tracking of the job (no insurance
+    /// debt for them, which is fine: they are the player's own equipment). All other cars are tracked as usual.
+    /// </summary>
+    [HarmonyPatch]
+    public static class SpecialVehicleJobDebtPatch
+    {
+        private static readonly MethodBase? target = AccessTools.Method(typeof(DV.ServicePenalty.JobDebtController), "RegisterGeneratedJob");
+
+        static bool Prepare()
+        {
+            if (target == null)
+                Main.LogWarning("DAMAGED JOBS -> JobDebtController.RegisterGeneratedJob not found – special vehicles may break their jobs");
+
+            return target != null;
+        }
+
+        static MethodBase? TargetMethod() => target;
+
+        // the parameter type (List<TrainCar> or List<Car>) is taken as it comes – __args works for both
+        static void Prefix(object[] __args)
+        {
+            try
+            {
+                if (__args == null || __args.Length < 2)
+                    return;
+
+                string jobId = (__args[0] as Job)?.ID ?? "?";
+
+                if (__args[1] is List<TrainCar> trainCars && trainCars.Any(DamagedJobSystem.IsSpecialVehicle))
+                {
+                    List<TrainCar> tracked = trainCars.Where(c => c != null && !DamagedJobSystem.IsSpecialVehicle(c)).ToList();
+                    Main.Log($"DAMAGED JOBS -> {jobId}: {trainCars.Count - tracked.Count} special vehicle(s) left out of the insurance tracking");
+                    __args[1] = tracked;
+                }
+                else if (__args[1] is List<Car> logicCars)
+                {
+                    List<Car> tracked = logicCars.Where(c => c != null &&
+                        !DamagedJobSystem.SafeTrainCars(new[] { c }).Any(DamagedJobSystem.IsSpecialVehicle)).ToList();
+
+                    if (tracked.Count != logicCars.Count)
+                    {
+                        Main.Log($"DAMAGED JOBS -> {jobId}: {logicCars.Count - tracked.Count} special vehicle(s) left out of the insurance tracking");
+                        __args[1] = tracked;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Main.LogWarning("DAMAGED JOBS -> insurance filter failed: " + ex.Message);
             }
         }
     }

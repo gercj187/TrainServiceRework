@@ -88,7 +88,7 @@ namespace TrainServiceRework
 
             try
             {
-                string text = LocalizationAPI.L(key);
+                string text = Loc.T(key);
 
                 if (!string.IsNullOrEmpty(text) && text != key)
                     return text;

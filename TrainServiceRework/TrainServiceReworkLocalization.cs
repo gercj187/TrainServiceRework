@@ -1,7 +1,7 @@
 // File: TrainServiceReworkLocalization.cs
 //
 // Native translations – no DVLangHelper needed.
-// The texts are put into an own I2 Localization source (the system the game uses itself) and added to the game's
+// The texts come from lang\<code>.json (Loc.cs) and are put into an own I2 Localization source (the system the game uses itself) and added to the game's
 // LocalizationManager once the game has loaded its own languages (DV.Localization.LocalizationLoader.Start).
 // Same API as DVLangHelper (TranslationInjector.AddTranslation), so TrainServiceReworkTranslations stays unchanged.
 // Works next to an installed DVLangHelper as well (separate source).
@@ -187,6 +187,9 @@ namespace TrainServiceRework
                 yield return source.Current;
 
             TranslationInjector.StartInjection();
+
+            // the game has set its language now: take it over once (afterwards only LocalizationManager.OnLocalizeEvent)
+            Loc.Refresh();
         }
     }
 }
