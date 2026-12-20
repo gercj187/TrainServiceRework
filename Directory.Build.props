@@ -1,0 +1,185 @@
+<Project>
+  <!--
+    Derail Valley path – found AUTOMATICALLY (the game is sometimes on C:, sometimes on S: ...), no fixed path needed.
+    Order:
+      1. property /p:DvInstallDir=... or environment variable DV_INSTALL_DIR
+      2. Steam registry entry of Derail Valley (App 588030) – works for every Steam library
+      3. usual Steam library folders on all drives
+    MultiplayerAPI.dll (compile only) is searched in the game's Mods / Mods.inactive folder and next to the project.
+  -->
+  <!-- optional local override (not in git): <Project><PropertyGroup><DvInstallDir>...</DvInstallDir></PropertyGroup></Project> -->
+  <Import Project="Directory.Build.user.props" Condition="Exists('$(MSBuildThisFileDirectory)Directory.Build.user.props')" />
+
+  <PropertyGroup>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And '$(DV_INSTALL_DIR)' != ''">$(DV_INSTALL_DIR)</DvInstallDir>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(DvInstallDir)' == '' And '$(OS)' == 'Windows_NT'">
+    <_DvSteamApp>$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 588030', 'InstallLocation', null, RegistryView.Registry64, RegistryView.Registry32))</_DvSteamApp>
+    <DvInstallDir Condition="'$(_DvSteamApp)' != '' And Exists('$(_DvSteamApp)\DerailValley_Data\Managed\Assembly-CSharp.dll')">$(_DvSteamApp)</DvInstallDir>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(DvInstallDir)' == ''">
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('C:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">C:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('D:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">D:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('E:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">E:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('F:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">F:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('G:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">G:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('H:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">H:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('I:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">I:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('J:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">J:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('K:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">K:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('L:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">L:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('M:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">M:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('N:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">N:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('O:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">O:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('P:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">P:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('Q:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">Q:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('R:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">R:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('S:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">S:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('T:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">T:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('U:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">U:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('V:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">V:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('W:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">W:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('X:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">X:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('Y:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">Y:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('Z:\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">Z:\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('C:\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">C:\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('D:\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">D:\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('E:\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">E:\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('F:\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">F:\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('G:\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">G:\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('H:\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">H:\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('I:\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">I:\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('J:\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">J:\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('K:\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">K:\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('L:\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">L:\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('M:\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">M:\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('N:\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">N:\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('O:\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">O:\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('P:\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">P:\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('Q:\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">Q:\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('R:\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">R:\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('S:\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">S:\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('T:\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">T:\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('U:\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">U:\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('V:\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">V:\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('W:\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">W:\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('X:\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">X:\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('Y:\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">Y:\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('Z:\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">Z:\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('C:\GAMES\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">C:\GAMES\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('D:\GAMES\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">D:\GAMES\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('E:\GAMES\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">E:\GAMES\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('F:\GAMES\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">F:\GAMES\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('G:\GAMES\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">G:\GAMES\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('H:\GAMES\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">H:\GAMES\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('I:\GAMES\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">I:\GAMES\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('J:\GAMES\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">J:\GAMES\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('K:\GAMES\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">K:\GAMES\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('L:\GAMES\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">L:\GAMES\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('M:\GAMES\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">M:\GAMES\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('N:\GAMES\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">N:\GAMES\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('O:\GAMES\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">O:\GAMES\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('P:\GAMES\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">P:\GAMES\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('Q:\GAMES\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">Q:\GAMES\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('R:\GAMES\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">R:\GAMES\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('S:\GAMES\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">S:\GAMES\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('T:\GAMES\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">T:\GAMES\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('U:\GAMES\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">U:\GAMES\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('V:\GAMES\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">V:\GAMES\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('W:\GAMES\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">W:\GAMES\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('X:\GAMES\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">X:\GAMES\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('Y:\GAMES\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">Y:\GAMES\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('Z:\GAMES\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">Z:\GAMES\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('C:\Games\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">C:\Games\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('D:\Games\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">D:\Games\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('E:\Games\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">E:\Games\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('F:\Games\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">F:\Games\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('G:\Games\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">G:\Games\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('H:\Games\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">H:\Games\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('I:\Games\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">I:\Games\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('J:\Games\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">J:\Games\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('K:\Games\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">K:\Games\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('L:\Games\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">L:\Games\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('M:\Games\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">M:\Games\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('N:\Games\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">N:\Games\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('O:\Games\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">O:\Games\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('P:\Games\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">P:\Games\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('Q:\Games\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">Q:\Games\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('R:\Games\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">R:\Games\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('S:\Games\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">S:\Games\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('T:\Games\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">T:\Games\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('U:\Games\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">U:\Games\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('V:\Games\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">V:\Games\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('W:\Games\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">W:\Games\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('X:\Games\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">X:\Games\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('Y:\Games\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">Y:\Games\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('Z:\Games\SteamLibrary\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">Z:\Games\SteamLibrary\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('C:\Program Files (x86)\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">C:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('D:\Program Files (x86)\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">D:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('E:\Program Files (x86)\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">E:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('F:\Program Files (x86)\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">F:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('G:\Program Files (x86)\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">G:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('H:\Program Files (x86)\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">H:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('I:\Program Files (x86)\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">I:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('J:\Program Files (x86)\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">J:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('K:\Program Files (x86)\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">K:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('L:\Program Files (x86)\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">L:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('M:\Program Files (x86)\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">M:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('N:\Program Files (x86)\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">N:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('O:\Program Files (x86)\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">O:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('P:\Program Files (x86)\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">P:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('Q:\Program Files (x86)\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">Q:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('R:\Program Files (x86)\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">R:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('S:\Program Files (x86)\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">S:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('T:\Program Files (x86)\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">T:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('U:\Program Files (x86)\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">U:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('V:\Program Files (x86)\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">V:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('W:\Program Files (x86)\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">W:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('X:\Program Files (x86)\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">X:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('Y:\Program Files (x86)\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">Y:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('Z:\Program Files (x86)\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">Z:\Program Files (x86)\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('C:\Program Files\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">C:\Program Files\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('D:\Program Files\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">D:\Program Files\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('E:\Program Files\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">E:\Program Files\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('F:\Program Files\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">F:\Program Files\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('G:\Program Files\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">G:\Program Files\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('H:\Program Files\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">H:\Program Files\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('I:\Program Files\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">I:\Program Files\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('J:\Program Files\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">J:\Program Files\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('K:\Program Files\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">K:\Program Files\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('L:\Program Files\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">L:\Program Files\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('M:\Program Files\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">M:\Program Files\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('N:\Program Files\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">N:\Program Files\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('O:\Program Files\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">O:\Program Files\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('P:\Program Files\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">P:\Program Files\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('Q:\Program Files\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">Q:\Program Files\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('R:\Program Files\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">R:\Program Files\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('S:\Program Files\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">S:\Program Files\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('T:\Program Files\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">T:\Program Files\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('U:\Program Files\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">U:\Program Files\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('V:\Program Files\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">V:\Program Files\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('W:\Program Files\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">W:\Program Files\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('X:\Program Files\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">X:\Program Files\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('Y:\Program Files\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">Y:\Program Files\Steam\steamapps\common\Derail Valley</DvInstallDir>
+    <DvInstallDir Condition="'$(DvInstallDir)' == '' And Exists('Z:\Program Files\Steam\steamapps\common\Derail Valley\DerailValley_Data\Managed\Assembly-CSharp.dll')">Z:\Program Files\Steam\steamapps\common\Derail Valley</DvInstallDir>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <DvInstallDir>$(DvInstallDir.TrimEnd('\').TrimEnd('/'))</DvInstallDir>
+    <DvManaged>$(DvInstallDir)\DerailValley_Data\Managed</DvManaged>
+    <DvMods>$(DvInstallDir)\Mods</DvMods>
+
+    <DvMultiplayerApi Condition="'$(DvMultiplayerApi)' == '' And Exists('$(DvMods)\Multiplayer\MultiplayerAPI.dll')">$(DvMods)\Multiplayer\MultiplayerAPI.dll</DvMultiplayerApi>
+    <DvMultiplayerApi Condition="'$(DvMultiplayerApi)' == '' And Exists('$(DvInstallDir)\Mods.inactive\Multiplayer\MultiplayerAPI.dll')">$(DvInstallDir)\Mods.inactive\Multiplayer\MultiplayerAPI.dll</DvMultiplayerApi>
+    <DvMultiplayerApi Condition="'$(DvMultiplayerApi)' == '' And Exists('$(MSBuildThisFileDirectory)..\Multiplayer\MultiplayerAPI.dll')">$(MSBuildThisFileDirectory)..\Multiplayer\MultiplayerAPI.dll</DvMultiplayerApi>
+    <DvMultiplayerApi Condition="'$(DvMultiplayerApi)' == '' And Exists('$(MSBuildThisFileDirectory)lib\MultiplayerAPI.dll')">$(MSBuildThisFileDirectory)lib\MultiplayerAPI.dll</DvMultiplayerApi>
+
+  </PropertyGroup>
+
+  <Target Name="DvCheckGamePath" BeforeTargets="ResolveAssemblyReferences;BeforeBuild">
+    <Error Condition="'$(DvInstallDir)' == '' Or !Exists('$(DvManaged)\Assembly-CSharp.dll')"
+           Text="Derail Valley not found. Build with /p:DvInstallDir=&quot;X:\...\Derail Valley&quot; or set the environment variable DV_INSTALL_DIR." />
+  </Target>
+</Project>
